@@ -52,6 +52,8 @@ Then reload the page (or reboot in kiosk mode). There's nothing to rebuild.
 
 ## Performance tips
 
+Measured on a Pi 5 (16 GB) driving a 1080p monitor, demo mode in kiosk: about 23 frames per second for the visuals, with notes and sound running smoothly.
+
 - Set **Detection resolution** to 120 px or 80 px if motion mode feels sluggish. The stats overlay (top left) shows frames per second.
 - Fingertip mode is heavier than motion mode. If it lags, track **one hand** instead of two.
 - The Argon case's fan keeps the Pi 5 from slowing down when it gets hot.
@@ -64,4 +66,5 @@ Then reload the page (or reboot in kiosk mode). There's nothing to rebuild.
 | No camera found | `v4l2-ctl --list-devices` should list your webcam by name. Try another USB port, or unplug and replug it. |
 | No sound | Check the taskbar speaker icon's output, and that the app's **Mute** isn't on. `speaker-test -t wav -c 2` plays a test sound. For the Argon jack, make sure the case's setup has been done (see above). |
 | Blank screen in kiosk mode | Wait a few seconds after login. Check the service: `systemctl status camstrument`. |
+| Chromium says "Missing X server" when started over SSH | Over SSH it can't tell the desktop uses Wayland. Add `--ozone-platform=wayland` and set `WAYLAND_DISPLAY=wayland-0` and `XDG_RUNTIME_DIR=/run/user/$(id -u)`. |
 | Port 8080 already in use | Something else uses it. Stop that, or change `PORT=` at the top of `pi/setup.sh` and run it again. |

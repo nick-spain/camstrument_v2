@@ -99,7 +99,7 @@ if [ -n "$CHROMIUM" ]; then
 Type=Application
 Name=Camstrument
 Comment=Play music by moving in front of your camera
-Exec=${CHROMIUM} --app=${URL} --autoplay-policy=no-user-gesture-required
+Exec=${CHROMIUM} --ozone-platform-hint=auto --app=${URL} --autoplay-policy=no-user-gesture-required
 Icon=${APP_DIR}/icons/icon-192.png
 Categories=AudioVideo;Audio;
 Terminal=false
@@ -118,10 +118,12 @@ if [ "$KIOSK" -eq 1 ]; then
     say "Setting up kiosk mode: Camstrument opens full screen when you log in"
     mkdir -p "$(dirname "$AUTOSTART")"
     # --use-fake-ui-for-media-stream auto-allows the camera prompt. That's fine
-    # for this kiosk, which only ever opens Camstrument on localhost.
+    # for this kiosk, which only ever opens Camstrument on localhost, and it uses
+    # its own browser profile so your normal Chromium is unaffected.
     cat >>"$AUTOSTART" <<EOF
 ${MARK_BEGIN}
-(sleep 4 && "${CHROMIUM}" --kiosk --noerrdialogs --disable-infobars --no-first-run --password-store=basic \\
+(sleep 4 && "${CHROMIUM}" --ozone-platform-hint=auto --kiosk --user-data-dir="${HOME}/.config/camstrument-kiosk" \\
+  --noerrdialogs --disable-infobars --no-first-run --password-store=basic \\
   --autoplay-policy=no-user-gesture-required --use-fake-ui-for-media-stream \\
   "${URL}?autostart=camera") &
 ${MARK_END}
@@ -131,12 +133,13 @@ EOF
 fi
 
 # ---------- report on camera and sound ----------
-say "Cameras found"
+say "USB cameras found"
+# Only list USB cameras: the Pi's own video hardware (pispbe, hevc) also shows up in v4l2.
 if command -v v4l2-ctl >/dev/null; then
-  # A USB webcam shows up by its name; the other entries are the Pi's own video hardware.
-  v4l2-ctl --list-devices 2>/dev/null || echo "(none found; plug in a USB webcam)"
+  CAMS="$(v4l2-ctl --list-devices 2>/dev/null | awk '/\(usb-/{print; getline; print}' || true)"
+  if [ -n "$CAMS" ]; then echo "$CAMS"; else echo "(none: plug in a USB webcam)"; fi
 else
-  ls /dev/video* 2>/dev/null || echo "(no /dev/video devices; plug in a USB webcam)"
+  ls /dev/video* 2>/dev/null || echo "(no /dev/video devices: plug in a USB webcam)"
 fi
 
 say "Sound outputs found"
