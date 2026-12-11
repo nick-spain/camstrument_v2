@@ -1,0 +1,231 @@
+// Wires camera/demo -> motion detection -> notes -> sound + visuals.
+
+import { settings, onSettingsChange, setSetting, resetSettings } from './settings.js';
+import { buildPanel } from './panel.js';
+import { MotionDetector } from './motion.js';
+import { Trigger, cellMidi } from './music.js';
+import { AudioEngine } from './audio.js';
+import { Visuals } from './visuals.js';
+import { DemoSource } from './demo.js';
+import { cameraSupported, openCamera, stopCamera, listCameras, cameraErrorMessage } from './camera.js';
+
+const $ = (sel) => document.querySelector(sel);
+const video = $('#video');
+const overlay = $('#start');
+const errorBox = $('#start-error');
+const hud = $('#hud');
+
+const audio = new AudioEngine();
+const motion = new MotionDetector();
+const trigger = new Trigger();
+const visuals = new Visuals($('#stage'));
+const demo = new DemoSource();
+const panel = buildPanel($('#panel-body'));
+
+let started = false;
+let inputKind = null; // 'camera' | 'demo' | null
+let lastMotion = null;
+let newFrame = false;
+let lastVideoTime = -1;
+let demoAcc = 0;
+
+const AUDIO_KEYS = new Set(['volume', 'reverbMix', 'reverbSize', 'echoMix', 'echoTime', 'echoFeedback']);
+
+// ---------- input ----------
+
+function watchVideoFrames() {
+  if (!('requestVideoFrameCallback' in HTMLVideoElement.prototype)) return;
+  const onFrame = () => {
+    newFrame = true;
+    video.requestVideoFrameCallback(onFrame);
+  };
+  video.requestVideoFrameCallback(onFrame);
+}
+
+async function refreshCameraList() {
+  try {
+    panel.setOptions('cameraId', [{ value: '', label: 'Default camera' }, ...(await listCameras())]);
+  } catch {
+    /* enumerateDevices unsupported: keep the default entry */
+  }
+}
+
+async function startInput() {
+  motion.reset();
+  lastMotion = null;
+  if (settings.source === 'camera') {
+    if (!cameraSupported()) {
+      throw new Error(
+        window.isSecureContext
+          ? "This browser can't use a camera."
+          : 'Camera access needs HTTPS or localhost. Open the page from a secure address.',
+      );
+    }
+    inputKind = null;
+    await openCamera(video, settings.cameraId);
+    inputKind = 'camera';
+    refreshCameraList();
+  } else {
+    stopCamera(video);
+    inputKind = 'demo';
+  }
+}
+
+async function begin(source) {
+  errorBox.textContent = '';
+  setSetting('source', source);
+  try {
+    await audio.start(settings);
+    await startInput();
+    overlay.hidden = true;
+    started = true;
+  } catch (e) {
+    console.error(e);
+    errorBox.textContent = e.name ? cameraErrorMessage(e) : e.message;
+  }
+}
+
+$('#btn-start-camera').addEventListener('click', () => begin('camera'));
+$('#btn-start-demo').addEventListener('click', () => begin('demo'));
+
+// ---------- settings reactions ----------
+
+onSettingsChange(async (key) => {
+  if (AUDIO_KEYS.has(key)) audio.apply(settings);
+  if (['procWidth', 'mirror', 'cols', 'rows'].includes(key)) motion.reset();
+  if (started && (key === 'source' || key === 'cameraId')) {
+    try {
+      await startInput();
+    } catch (e) {
+      console.error(e);
+      overlay.hidden = false;
+      started = false;
+      errorBox.textContent = e.name ? cameraErrorMessage(e) : e.message;
+    }
+  }
+});
+
+$('#btn-reset').addEventListener('click', () => resetSettings());
+
+// ---------- toolbar + keyboard ----------
+
+function togglePanel() {
+  document.body.classList.toggle('panel-open');
+}
+
+function toggleMute() {
+  audio.setMuted(!audio.muted, settings);
+  $('#btn-mute').textContent = audio.muted ? 'Unmute' : 'Mute';
+  $('#btn-mute').setAttribute('aria-pressed', String(audio.muted));
+}
+
+function toggleFullscreen() {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else document.documentElement.requestFullscreen?.();
+}
+
+$('#btn-settings').addEventListener('click', togglePanel);
+$('#btn-close-panel').addEventListener('click', togglePanel);
+$('#btn-mute').addEventListener('click', toggleMute);
+$('#btn-fullscreen').addEventListener('click', toggleFullscreen);
+
+window.addEventListener('keydown', (e) => {
+  if (e.target.closest('input, select, textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key.toLowerCase();
+  if (k === 's') togglePanel();
+  else if (k === 'm') toggleMute();
+  else if (k === 'f') toggleFullscreen();
+  else if (k === 'l') setSetting('labels', !settings.labels);
+});
+
+// ---------- main loop ----------
+
+const stats = { frames: 0, detections: 0, notes: 0, since: performance.now() };
+const midiFor = (col, row) => cellMidi(col, row, settings.cols, settings.rows, settings);
+
+watchVideoFrames();
+let lastT = performance.now();
+
+function frame(t) {
+  const dt = Math.min(0.1, (t - lastT) / 1000);
+  lastT = t;
+
+  let src = null;
+  let sw = 0;
+  let sh = 0;
+  if (inputKind === 'camera' && video.readyState >= 2) {
+    src = video;
+    sw = video.videoWidth;
+    sh = video.videoHeight;
+    if (!('requestVideoFrameCallback' in video) && video.currentTime !== lastVideoTime) {
+      lastVideoTime = video.currentTime;
+      newFrame = true;
+    }
+  } else if (inputKind === 'demo') {
+    demoAcc += dt;
+    if (demoAcc >= 1 / 30) {
+      demo.update(demoAcc);
+      demoAcc = 0;
+      newFrame = true;
+    }
+    src = demo.canvas;
+    sw = demo.width;
+    sh = demo.height;
+  }
+
+  if (src && newFrame) {
+    newFrame = false;
+    const res = motion.process(src, sw, sh, settings);
+    if (res) {
+      lastMotion = res;
+      stats.detections++;
+      for (const hit of trigger.update(res.activity, t, settings)) {
+        const col = hit.cell % res.cols;
+        const row = Math.floor(hit.cell / res.cols);
+        const midi = cellMidi(col, row, res.cols, res.rows, settings);
+        const pan = (((col + 0.5) / res.cols) * 2 - 1) * settings.stereo;
+        audio.play(midi, hit.velocity, pan, settings);
+        visuals.noteHit(hit.cell, midi, hit.velocity, settings);
+        stats.notes++;
+      }
+    }
+  }
+
+  visuals.render({
+    source: src,
+    srcW: sw,
+    srcH: sh,
+    motion: lastMotion,
+    s: settings,
+    dt,
+    spectrum: settings.spectrum ? audio.getSpectrum() : null,
+    midiFor,
+  });
+
+  stats.frames++;
+  const elapsed = t - stats.since;
+  if (elapsed >= 500) {
+    hud.hidden = !settings.hud || !started;
+    if (!hud.hidden) {
+      const sec = elapsed / 1000;
+      hud.textContent =
+        `${Math.round(stats.frames / sec)} fps · ` +
+        `${Math.round(stats.detections / sec)} detections/s · ` +
+        `motion ${lastMotion ? (lastMotion.amount * 100).toFixed(1) : 0}% · ` +
+        `${Math.round(stats.notes / sec)} notes/s · ` +
+        `${audio.voices} voices · audio ${audio.ctx ? audio.ctx.state : 'off'}`;
+    }
+    stats.frames = stats.detections = stats.notes = 0;
+    stats.since = t;
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// Browsers suspend audio when a tab sleeps; resume on the next interaction.
+document.addEventListener('pointerdown', () => {
+  if (started && audio.ctx && audio.ctx.state !== 'running') audio.ctx.resume();
+});
+
+// Expose for debugging in the browser console.
+window.camstrument = { settings, audio, motion, trigger };

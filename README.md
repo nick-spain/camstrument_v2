@@ -1,2 +1,49 @@
-# camstrument_v2
-My own take on Sean Brewer's "camstrument."
+# Camstrument v2
+
+Play music by moving in front of your camera. The camera image is split into a grid, and each cell is a note: wave a hand through it and it plays. It runs entirely in the browser: no install, no server-side processing, and your video never leaves your device.
+
+My own take on Sean Brewer's [camstrument](https://github.com/seabre/camstrument_client) (2015), rewritten from scratch for the browser. See [PLAN.md](PLAN.md) for how the original worked and where this is going.
+
+## Run it locally
+
+You need a web browser (Chrome, Edge, Firefox or Safari) and any simple static web server. Python's is fine.
+
+```
+cd camstrument
+python -m http.server 8080
+```
+
+Then open <http://localhost:8080> and click **Start with camera** (or **Try the demo** if you don't have a camera). Turn your sound on.
+
+Opening `index.html` directly from disk won't work: browsers only allow the camera and JavaScript modules on `http://localhost` or `https://`.
+
+## Controls
+
+- **Settings** (or <kbd>S</kbd>): every detection, music, sound and visual setting, saved in your browser.
+- <kbd>M</kbd> mute, <kbd>F</kbd> full screen, <kbd>L</kbd> show note names.
+
+Tuning tips:
+
+- Notes firing when nothing moves (noisy camera, flickering lights): raise **Pixel change threshold** or **Cell trigger level**.
+- Too busy: raise **Note cooldown**, lower **Max new notes per frame**, or turn off **Repeat while moving**.
+- Raspberry Pi or a slow laptop: set **Detection resolution** to 80 or 120.
+
+## How it works
+
+| File | What it does |
+|---|---|
+| `js/camera.js` | Opens the webcam with `getUserMedia` |
+| `js/demo.js` | A fake camera with moving shapes, for people without a webcam |
+| `js/motion.js` | Three-frame differencing on a small grayscale copy of each frame, then motion per grid cell |
+| `js/music.js` | Scales, cell → note mapping, and when a cell triggers (cooldown, hysteresis, notes-per-frame cap) |
+| `js/audio.js` | Web Audio synth voices (marimba, keys, bell, pluck, pad, chiptune), reverb, echo, compressor |
+| `js/visuals.js` | Canvas drawing: camera, motion overlay, note glows, ripples, labels, spectrum |
+| `js/settings.js` | Every setting with its default; the panel is generated from this list |
+| `js/panel.js` | The settings panel |
+| `js/main.js` | Wires everything together and runs the frame loop |
+
+No build step and no dependencies: plain JavaScript modules, HTML and CSS.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

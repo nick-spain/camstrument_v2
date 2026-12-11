@@ -1,6 +1,6 @@
 # Camstrument v2: how the original works, and the plan
 
-Status: first-pass write-up, waiting for approval. Written 2026-12-10.
+Status: Phase 1 built (2026-12-10). See "Changes since the first draft" at the end.
 
 ## 1. What's in this repo today
 
@@ -91,3 +91,10 @@ getUserMedia (webcam) ─▶ <video> ─▶ small canvas (e.g. 160×120, graysca
 | Optional | Pi Camera Module support, Web MIDI out (play a DAW or synth), a headless Python version for older Pis, hand tracking (MediaPipe) as an alternative "play mode". | Later |
 
 I'll check with you before each phase. Phase 1 is ready to start once you approve.
+
+## Changes since the first draft
+
+- **No build step.** Node.js wasn't installed, and a zero-dependency app is simpler anyway: plain JavaScript modules, HTML and CSS that any static server can host as-is (Python's `http.server` locally, GitHub Pages, your portfolio, a Pi). Tone.js is replaced by a small Web Audio engine of my own (`js/audio.js`), so there are no sample files to license. TypeScript, tests or a bundler can come later if they're worth it.
+- **Visuals and settings came forward into Phase 1** (you asked to see and tweak the visuals and sound). The panel already covers detection, grid, scale/key, instrument, reverb/echo, and many visual options (camera opacity, motion overlay color, glow shape/fade, ripples, trails, note names, spectrum). Settings persist in localStorage.
+- **Demo mode** (a fake camera with moving shapes) so visitors without a webcam, or who'd rather not share it, can still try it.
+- **Phase 2 is now mostly about feel:** presets, better default sounds, more visual styles, and tuning against a real camera.

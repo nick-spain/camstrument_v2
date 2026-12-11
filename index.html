@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Camstrument</title>
+    <meta name="description" content="Play music by moving in front of your camera. Runs entirely in your browser." />
+    <meta name="theme-color" content="#05060c" />
+    <link rel="stylesheet" href="css/style.css" />
+  </head>
+  <body>
+    <canvas id="stage" aria-label="Camstrument visuals"></canvas>
+    <video id="video" playsinline muted hidden></video>
+
+    <div id="hud" hidden></div>
+
+    <nav id="toolbar" aria-label="Controls">
+      <button id="btn-settings" title="Settings (S)">Settings</button>
+      <button id="btn-mute" title="Mute (M)" aria-pressed="false">Mute</button>
+      <button id="btn-fullscreen" title="Full screen (F)">Full screen</button>
+    </nav>
+
+    <aside id="panel" aria-label="Settings">
+      <header>
+        <h2>Settings</h2>
+        <button id="btn-reset" title="Restore all settings to their defaults">Reset</button>
+        <button id="btn-close-panel" aria-label="Close settings">✕</button>
+      </header>
+      <div id="panel-body"></div>
+      <p class="panel-keys">Keys: <kbd>S</kbd> settings · <kbd>M</kbd> mute · <kbd>F</kbd> full screen · <kbd>L</kbd> note names</p>
+    </aside>
+
+    <section id="start">
+      <div class="card">
+        <h1>Camstrument</h1>
+        <p>Move in front of your camera to play music. Each square of the grid is a note: wave a hand through it to play it.</p>
+        <div class="buttons">
+          <button id="btn-start-camera" class="primary">Start with camera</button>
+          <button id="btn-start-demo">Try the demo (no camera)</button>
+        </div>
+        <p id="start-error" role="alert"></p>
+        <p class="small">Your video never leaves this device: everything runs locally in your browser. Turn your sound on.</p>
+        <p class="small credit">
+          Inspired by Sean Brewer's
+          <a href="https://github.com/seabre/camstrument_client" target="_blank" rel="noopener">camstrument</a> (2015).
+          Rewritten from scratch for the browser.
+        </p>
+      </div>
+    </section>
+
+    <script type="module" src="js/main.js"></script>
+  </body>
+</html>
