@@ -7,12 +7,17 @@ const STORAGE_KEY = 'camstrument.presets.v1';
 // Settings that depend on your room and camera, not on taste. "Style" presets
 // leave these alone; "room" presets change only these.
 export const CALIBRATION_KEYS = [
-  'source', 'cameraId', 'mirror', 'procWidth', 'playMode', 'handTrigger', 'fingers', 'numHands',
+  'source', 'cameraId', 'mirror', 'procWidth', 'midiOut', 'midiChannel', 'playMode', 'handTrigger', 'fingers', 'numHands',
   'threshold', 'shadowFilter', 'smoothing', 'autoThreshold', 'flashLimit', 'denoise', 'cellThreshold',
 ];
 
 export const BUILTIN = [
   { id: 'classic', name: 'Classic marimba', kind: 'style', values: {} },
+  {
+    // Sean Brewer's 2015 demo: an 8x8 grid mapped to a D minor 7 chord.
+    id: 'brewer2015', name: '2015 demo: D minor 7', kind: 'style',
+    values: { chords: 'vamp', root: 2, octave: 3, instrument: 'keys', cols: 8, rows: 8, cooldown: 250, maxNotes: 3 },
+  },
   {
     id: 'ambient', name: 'Ambient pads', kind: 'style',
     values: {

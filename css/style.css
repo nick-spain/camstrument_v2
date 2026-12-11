@@ -76,6 +76,11 @@ button.primary {
   backdrop-filter: blur(6px);
 }
 
+#toolbar button.recording {
+  background: rgba(200, 30, 50, 0.85);
+  border-color: #ff5a6e;
+}
+
 #hud {
   position: fixed;
   top: 12px;

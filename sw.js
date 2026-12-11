@@ -3,7 +3,7 @@
 //  - Hand-tracking files from the CDN: cached after first use (they're versioned
 //    and never change), so fingertip mode works offline too.
 
-const SHELL = 'camstrument-shell-v1';
+const SHELL = 'camstrument-shell-v2';
 const CDN_CACHE = 'camstrument-cdn-v1';
 
 const SHELL_FILES = [
@@ -19,10 +19,12 @@ const SHELL_FILES = [
   'js/demo.js',
   'js/hands.js',
   'js/main.js',
+  'js/midi.js',
   'js/motion.js',
   'js/music.js',
   'js/panel.js',
   'js/presets.js',
+  'js/recorder.js',
   'js/settings.js',
   'js/visuals.js',
 ];

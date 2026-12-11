@@ -3,7 +3,9 @@
 import { settings, onSettingsChange, setSetting, resetSettings } from './settings.js';
 import { buildPanel } from './panel.js';
 import { MotionDetector } from './motion.js';
-import { Trigger, cellMidi } from './music.js';
+import { Trigger, cellMidi, currentChord } from './music.js';
+import { MidiOut } from './midi.js';
+import { Recorder } from './recorder.js';
 import { AudioEngine } from './audio.js';
 import { Visuals } from './visuals.js';
 import { DemoSource } from './demo.js';
@@ -25,9 +27,14 @@ const handTracker = new HandTracker();
 const fingerTrigger = new FingerTrigger();
 const toast = $('#toast');
 const panel = buildPanel($('#panel-body'));
+const midiOut = new MidiOut();
+const recorder = new Recorder($('#stage'), audio);
+const fileInput = $('#file-input');
+let fileUrl = null;
+let fileName = '';
 
 let started = false;
-let inputKind = null; // 'camera' | 'demo' | null
+let inputKind = null; // 'camera' | 'file' | 'demo' | null
 let lastMotion = null;
 let newFrame = false;
 let lastVideoTime = -1;
@@ -96,9 +103,59 @@ async function startInput() {
     await openCamera(video, settings.cameraId);
     inputKind = 'camera';
     refreshCameraList();
+  } else if (settings.source === 'file') {
+    if (!fileUrl) throw new Error('Choose a video file first.');
+    stopCamera(video);
+    inputKind = null;
+    video.src = fileUrl;
+    video.loop = true;
+    await video.play();
+    inputKind = 'file';
+    showToast(`Playing ${fileName} on repeat.`);
   } else {
     stopCamera(video);
+    video.removeAttribute('src');
     inputKind = 'demo';
+  }
+}
+
+// Picking a video file: from the start screen or by choosing "Video file" as the source.
+let fileFromStart = false;
+fileInput.addEventListener('change', () => {
+  const f = fileInput.files[0];
+  fileInput.value = '';
+  if (!f) return;
+  if (fileUrl) URL.revokeObjectURL(fileUrl);
+  fileUrl = URL.createObjectURL(f);
+  fileName = f.name;
+  if (fileFromStart || !started) begin('file');
+  else if (settings.source === 'file') restartInput();
+  else setSetting('source', 'file');
+});
+fileInput.addEventListener('cancel', () => {
+  // Chose "Video file" in settings but then cancelled: go back to what was running.
+  if (!fileFromStart && settings.source === 'file' && !fileUrl) setSetting('source', inputKind || 'camera');
+});
+function pickFile(fromStart) {
+  fileFromStart = fromStart;
+  fileInput.click();
+}
+
+function inputErrorMessage(e) {
+  if (settings.source === 'file' && e.name) {
+    return "Couldn't play that video file. Try an MP4 or WebM video.";
+  }
+  return e.name ? cameraErrorMessage(e) : e.message;
+}
+
+async function restartInput() {
+  try {
+    await startInput();
+  } catch (e) {
+    console.error(e);
+    overlay.hidden = false;
+    started = false;
+    errorBox.textContent = inputErrorMessage(e);
   }
 }
 
@@ -113,12 +170,13 @@ async function begin(source) {
     ensureHands();
   } catch (e) {
     console.error(e);
-    errorBox.textContent = e.name ? cameraErrorMessage(e) : e.message;
+    errorBox.textContent = inputErrorMessage(e);
   }
 }
 
 $('#btn-start-camera').addEventListener('click', () => begin('camera'));
 $('#btn-start-demo').addEventListener('click', () => begin('demo'));
+$('#btn-start-file').addEventListener('click', () => pickFile(true));
 
 // ---------- settings reactions ----------
 
@@ -129,16 +187,21 @@ onSettingsChange(async (key) => {
     ensureHands();
   }
   if (['procWidth', 'mirror', 'cols', 'rows', 'smoothing'].includes(key)) motion.reset();
-  if (started && (key === 'source' || key === 'cameraId')) {
+  if (key === 'midiOut' && settings.midiOut) {
     try {
-      await startInput();
+      const n = await midiOut.enable();
+      showToast(n ? `Sending notes to ${midiOut.outputs.map((o) => o.name).join(', ')}.`
+        : 'MIDI is on, but no MIDI devices are connected yet.', 6000);
     } catch (e) {
-      console.error(e);
-      overlay.hidden = false;
-      started = false;
-      errorBox.textContent = e.name ? cameraErrorMessage(e) : e.message;
+      showToast((e.message || 'MIDI access was blocked.') + ' MIDI turned off.', 6000);
+      setSetting('midiOut', false);
     }
   }
+  if (key === 'source' && settings.source === 'file' && !fileUrl) {
+    pickFile(false); // the change event is a user gesture, so the file picker may open
+    return;
+  }
+  if (started && (key === 'source' || key === 'cameraId')) restartInput();
 });
 
 $('#btn-reset').addEventListener('click', () => resetSettings());
@@ -155,6 +218,24 @@ function toggleMute() {
   $('#btn-mute').setAttribute('aria-pressed', String(audio.muted));
 }
 
+const recordBtn = $('#btn-record');
+function toggleRecord() {
+  if (!recorder.supported) {
+    showToast("This browser can't record the canvas.");
+    return;
+  }
+  if (recorder.recording) {
+    recorder.stop();
+    showToast('Saved the recording to your downloads.');
+  } else {
+    if (!started) return showToast('Start the camera, a video or the demo first.');
+    recorder.start();
+  }
+  recordBtn.classList.toggle('recording', recorder.recording);
+  recordBtn.setAttribute('aria-pressed', String(recorder.recording));
+  recordBtn.textContent = recorder.recording ? 'Stop 0:00' : 'Record';
+}
+
 function toggleFullscreen() {
   if (document.fullscreenElement) document.exitFullscreen();
   else document.documentElement.requestFullscreen?.();
@@ -163,6 +244,7 @@ function toggleFullscreen() {
 $('#btn-settings').addEventListener('click', togglePanel);
 $('#btn-close-panel').addEventListener('click', togglePanel);
 $('#btn-mute').addEventListener('click', toggleMute);
+recordBtn.addEventListener('click', toggleRecord);
 $('#btn-fullscreen').addEventListener('click', toggleFullscreen);
 
 window.addEventListener('keydown', (e) => {
@@ -171,6 +253,7 @@ window.addEventListener('keydown', (e) => {
   if (k === 's') togglePanel();
   else if (k === 'm') toggleMute();
   else if (k === 'f') toggleFullscreen();
+  else if (k === 'r') toggleRecord();
   else if (k === 'l') setSetting('labels', !settings.labels);
 });
 
@@ -189,7 +272,7 @@ function frame(t) {
   let src = null;
   let sw = 0;
   let sh = 0;
-  if (inputKind === 'camera' && video.readyState >= 2) {
+  if ((inputKind === 'camera' || inputKind === 'file') && video.readyState >= 2) {
     src = video;
     sw = video.videoWidth;
     sh = video.videoHeight;
@@ -235,6 +318,7 @@ function frame(t) {
       const pan = (((col + 0.5) / settings.cols) * 2 - 1) * settings.stereo;
       const velocity = 1 - settings.velocitySens + settings.velocitySens * hit.velocity;
       audio.play(midi, velocity, pan, settings);
+      if (settings.midiOut) midiOut.play(midi, velocity, 0.4 * settings.length, settings.midiChannel);
       visuals.noteHit(hit.cell, midi, velocity, settings);
       stats.notes++;
     }
@@ -256,6 +340,11 @@ function frame(t) {
   stats.frames++;
   const elapsed = t - stats.since;
   if (elapsed >= 500) {
+    if (recorder.recording) {
+      const sec = Math.floor(recorder.seconds);
+      recordBtn.textContent = `Stop ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+    }
+    const chord = currentChord(settings, t);
     hud.hidden = !settings.hud || !started;
     if (!hud.hidden) {
       const sec = elapsed / 1000;
@@ -267,6 +356,7 @@ function frame(t) {
           ? `hands ${handResult ? handResult.hands.length : 0} (${handTracker.status}) · `
           : `threshold ${motion.effThreshold} (noise ${motion.noise.toFixed(1)}) · `) +
         (motion.flash ? 'lighting change ignored · ' : '') +
+        (chord ? `chord ${chord.name} · ` : '') +
         `${Math.round(stats.notes / sec)} notes/s · ` +
         `${audio.voices} voices · audio ${audio.ctx ? audio.ctx.state : 'off'}`;
     }
@@ -307,4 +397,4 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
 }
 
 // Expose for debugging in the browser console.
-window.camstrument = { settings, audio, motion, trigger, demo, setSetting, handTracker, fingerTrigger };
+window.camstrument = { settings, audio, motion, trigger, demo, setSetting, handTracker, fingerTrigger, midiOut, recorder };

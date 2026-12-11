@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Camstrument setup for Raspberry Pi OS (desktop, 64-bit).
 #
-#   bash pi/setup.sh            # local server at boot + "Camstrument" in the app menu
+#   bash pi/setup.sh            # "Camstrument" in the app menu (nothing runs until you open it)
 #   bash pi/setup.sh --kiosk    # ...and open it full screen automatically when the Pi boots
 #   bash pi/setup.sh --uninstall
 #
@@ -11,8 +11,6 @@
 set -euo pipefail
 
 APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-PORT=8080
-URL="http://localhost:${PORT}/"
 SERVICE=/etc/systemd/system/camstrument.service
 LAUNCHER="$HOME/.local/share/applications/camstrument.desktop"
 AUTOSTART="$HOME/.config/labwc/autostart"
@@ -45,7 +43,7 @@ remove_kiosk() {
 }
 
 if [ "$UNINSTALL" -eq 1 ]; then
-  say "Removing Camstrument's service, menu entry and kiosk auto-start"
+  say "Removing Camstrument's menu entry, kiosk auto-start and any old service"
   sudo systemctl disable --now camstrument.service 2>/dev/null || true
   sudo rm -f "$SERVICE"
   sudo systemctl daemon-reload
@@ -63,32 +61,17 @@ if [ -z "$CHROMIUM" ]; then
   warn "Chromium wasn't found. Install it with: sudo apt install -y chromium"
 fi
 
-# ---------- local web server, started at boot ----------
-say "Installing the local web server as a service (camstrument.service)"
-sudo tee "$SERVICE" >/dev/null <<EOF
-[Unit]
-Description=Camstrument local web server
-After=network.target
-
-[Service]
-User=$(id -un)
-ExecStart=/usr/bin/env python3 "${APP_DIR}/serve.py" --no-browser --port ${PORT}
-Restart=on-failure
-
-[Install]
-WantedBy=multi-user.target
-EOF
-sudo systemctl daemon-reload
-sudo systemctl enable --now camstrument.service
-sudo systemctl restart camstrument.service
-
-for _ in 1 2 3 4 5 6 7 8 9 10; do
-  if python3 -c "import urllib.request; urllib.request.urlopen('${URL}', timeout=1)" 2>/dev/null; then
-    echo "Server is up at ${URL}"
-    break
-  fi
-  sleep 0.5
-done
+# ---------- nothing runs in the background ----------
+# Camstrument starts only when you open it (pi/camstrument.sh starts the local
+# server and stops it again when the window closes). Older versions of this
+# script installed a boot service; remove it if it's there.
+if [ -f "$SERVICE" ]; then
+  say "Removing the old always-on server (camstrument.service)"
+  sudo systemctl disable --now camstrument.service 2>/dev/null || true
+  sudo rm -f "$SERVICE"
+  sudo systemctl daemon-reload
+fi
+chmod +x "${APP_DIR}/pi/camstrument.sh"
 
 # ---------- app menu entry ----------
 if [ -n "$CHROMIUM" ]; then
@@ -99,7 +82,7 @@ if [ -n "$CHROMIUM" ]; then
 Type=Application
 Name=Camstrument
 Comment=Play music by moving in front of your camera
-Exec=${CHROMIUM} --ozone-platform-hint=auto --app=${URL} --autoplay-policy=no-user-gesture-required
+Exec="${APP_DIR}/pi/camstrument.sh"
 Icon=${APP_DIR}/icons/icon-192.png
 Categories=AudioVideo;Audio;
 Terminal=false
@@ -117,15 +100,9 @@ if [ "$KIOSK" -eq 1 ]; then
     fi
     say "Setting up kiosk mode: Camstrument opens full screen when you log in"
     mkdir -p "$(dirname "$AUTOSTART")"
-    # --use-fake-ui-for-media-stream auto-allows the camera prompt. That's fine
-    # for this kiosk, which only ever opens Camstrument on localhost, and it uses
-    # its own browser profile so your normal Chromium is unaffected.
     cat >>"$AUTOSTART" <<EOF
 ${MARK_BEGIN}
-(sleep 4 && "${CHROMIUM}" --ozone-platform-hint=auto --kiosk --user-data-dir="${HOME}/.config/camstrument-kiosk" \\
-  --noerrdialogs --disable-infobars --no-first-run --password-store=basic \\
-  --autoplay-policy=no-user-gesture-required --use-fake-ui-for-media-stream \\
-  "${URL}?autostart=camera") &
+(sleep 4 && "${APP_DIR}/pi/camstrument.sh" --kiosk) &
 ${MARK_END}
 EOF
     echo "Kiosk will start at the next login. To leave it, press Alt+F4."
@@ -147,6 +124,6 @@ aplay -l 2>/dev/null | grep -E "^card" || warn "No sound devices found."
 echo "Pick the output (case jack, HDMI or USB) from the speaker icon on the taskbar."
 
 say "All set"
-echo "Open Camstrument from the app menu, or browse to ${URL}"
+echo "Open Camstrument from the app menu, or run: bash \"${APP_DIR}/pi/camstrument.sh\""
 [ "$KIOSK" -eq 1 ] && echo "Reboot to try kiosk mode: sudo reboot"
 echo "To update later: cd \"${APP_DIR}\" && git pull   (then reload the page)"

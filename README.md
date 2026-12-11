@@ -25,14 +25,18 @@ Auto-start (skips the start screen): add `?autostart=camera` or `?autostart=demo
 
 ### Raspberry Pi
 
-See [pi/README.md](pi/README.md): a setup script installs it as a service, adds it to the app menu, and can boot the Pi straight into a full-screen kiosk.
+See [pi/README.md](pi/README.md): a setup script adds it to the app menu (nothing runs in the background until you open it) and can boot the Pi straight into a full-screen kiosk.
 
 ## Controls
 
 - **Settings** (or <kbd>S</kbd>): every detection, music, sound and visual setting, saved in your browser.
 - **Play with** (top of the settings panel): *Any motion* (the original idea) or *Fingertips*, which uses hand tracking so only your fingertips play: no shadows, no background movement. Fingertips can play by **touch** (a fingertip entering a square) or **pinch** (thumb and index together; keep pinching and drag to play more squares).
-- **Presets**: *style* presets change the sound and visuals; *room* presets only tune motion detection for your lighting. **Save current as…** stores your own.
-- <kbd>M</kbd> mute, <kbd>F</kbd> full screen, <kbd>L</kbd> show note names.
+- **Presets**: *style* presets change the sound and visuals; *room* presets only tune motion detection for your lighting. **Save current as…** stores your own. **2015 demo: D minor 7** recreates the setup Sean Brewer showed in his talk: an 8×8 grid playing the notes of a D minor 7 chord.
+- **Chords** (Music): instead of a scale, the grid plays only the notes of a chord, and the chord changes every few seconds (ii–V–I, pop, minor, soul). Everything you play fits the current chord, and the stats overlay shows its name.
+- **Video file** (start screen, or Source in settings): plays a video on repeat and treats it like a camera. Sean's tip from the talk: point it at anything that moves in a pattern (a ceiling fan, traffic, waves) and it makes a continuous piece.
+- **Record** (or <kbd>R</kbd>): records the screen and the sound to a video file in your downloads (WebM in Chrome, Edge and Firefox).
+- **Send notes to MIDI devices** (Sound): also plays a hardware synth or a DAW (Chrome and Edge), so you can record the notes or play along on another instrument, like Sean did in 2015 with a MIDI guitar.
+- <kbd>M</kbd> mute, <kbd>F</kbd> full screen, <kbd>R</kbd> record, <kbd>L</kbd> show note names.
 
 Tuning tips:
 
@@ -50,7 +54,9 @@ Tuning tips:
 | `js/camera.js` | Opens the webcam with `getUserMedia` |
 | `js/demo.js` | A fake camera with moving shapes, for people without a webcam |
 | `js/motion.js` | Three-frame differencing on a small copy of each frame, with a shadow filter (color vs brightness), auto noise threshold and lighting-flash rejection, then motion per grid cell |
-| `js/music.js` | Scales, cell → note mapping, and when a cell triggers (cooldown, hysteresis, notes-per-frame cap) |
+| `js/music.js` | Scales, chord progressions, cell → note mapping, and when a cell triggers (cooldown, hysteresis, notes-per-frame cap) |
+| `js/midi.js` | Sends notes to MIDI devices (Web MIDI) |
+| `js/recorder.js` | Records the canvas and sound to a video file |
 | `js/audio.js` | Web Audio synth voices (marimba, kalimba, keys, bell, pluck, pad, chiptune), reverb, echo, compressor |
 | `js/visuals.js` | Canvas drawing: camera, motion overlay (solid or glowing trail), note glows, ripples, particles, labels, spectrum |
 | `js/settings.js` | Every setting with its default; the panel is generated from this list |
@@ -60,7 +66,7 @@ Tuning tips:
 | `js/main.js` | Wires everything together and runs the frame loop |
 | `sw.js`, `manifest.webmanifest` | Offline support and app install |
 | `serve.py` | Local web server for any OS (sets file types correctly on Windows) |
-| `pi/setup.sh` | Raspberry Pi service, menu entry and kiosk mode |
+| `pi/setup.sh`, `pi/camstrument.sh` | Raspberry Pi menu entry and kiosk mode; the launcher runs the server only while the app is open |
 
 No build step: plain JavaScript modules, HTML and CSS. The only outside code is Google's [MediaPipe](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker) hand tracker (Apache-2.0), downloaded from jsDelivr and Google's servers (about 23 MB, then cached) only when you switch to fingertip mode.
 

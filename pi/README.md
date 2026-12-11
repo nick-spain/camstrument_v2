@@ -4,7 +4,7 @@ Tested target: Raspberry Pi 5 (16 GB) in an Argon ONE V5 case, Raspberry Pi OS (
 
 ## What you need
 
-- **A USB webcam.** Any UVC webcam works with Chromium out of the box. The Pi Camera Module (ribbon cable) needs extra setup before browsers can see it, so start with USB.
+- **A USB webcam.** Any UVC webcam works with Chromium out of the box (tested with a "1080P Pro Stream" webcam). The Pi Camera Module (ribbon cable) needs extra setup before browsers can see it, so start with USB.
 - **Speakers or headphones.** The Pi 5 has no headphone jack, so use one of:
   - **The Argon ONE V5's front 3.5 mm jack** (it has its own audio chip). It's off until the case's setup is done: follow the Argon ONE V5 manual or Argon40's setup script, which also sets up the fan and power button. Afterwards, `aplay -l` should list an extra sound card.
   - **HDMI:** a monitor or TV with speakers.
@@ -25,9 +25,19 @@ bash pi/setup.sh
 
 This:
 
-1. Installs a small service that serves the app on `http://localhost:8080` and starts at every boot.
-2. Adds **Camstrument** to the app menu (it opens in its own window).
+1. Adds **Camstrument** to the app menu. Nothing runs in the background: opening it starts the small local server, and closing the window stops it.
+2. Removes the always-on service that earlier versions of this script installed, if it's there.
 3. Lists the cameras and sound outputs it finds.
+
+You can also start it from a terminal, or over SSH (it finds the Pi's desktop on its own):
+
+```
+bash ~/camstrument/pi/camstrument.sh            # app window
+bash ~/camstrument/pi/camstrument.sh --camera   # skip the start screen
+bash ~/camstrument/pi/camstrument.sh --kiosk    # full screen; leave with Alt+F4
+```
+
+The first time it opens the camera, Chromium asks for permission: click **Allow while visiting the site**. It remembers that (the launcher uses its own Chromium profile, so your normal browser is untouched).
 
 Then pick your sound output: right-click the speaker icon on the taskbar and choose the Argon jack, HDMI or USB device.
 
@@ -38,7 +48,7 @@ bash pi/setup.sh --kiosk
 sudo reboot
 ```
 
-After logging in, Chromium opens Camstrument full screen with the camera already started. Sound starts without a click, and the camera permission prompt is skipped (the kiosk only ever opens Camstrument on this Pi). Press **Alt+F4** to leave it.
+After logging in, Chromium opens Camstrument full screen with the camera already started, and sound starts without a click. Allow the camera once (from the menu entry or the kiosk); after that it isn't asked again. Press **Alt+F4** to leave it.
 
 To turn kiosk mode off again, run `bash pi/setup.sh` without `--kiosk`. To remove everything: `bash pi/setup.sh --uninstall`.
 
@@ -62,9 +72,16 @@ Measured on a Pi 5 (16 GB) driving a 1080p monitor, demo mode in kiosk: about 23
 
 | Problem | Try |
 |---|---|
-| "Camera permission was blocked" | In the menu-launched window, click the camera icon in the address bar and allow it. In kiosk mode it's allowed automatically. |
+| "Camera permission was blocked" | Clicked "Never allow" by mistake? Remove `~/.config/camstrument-browser` (the launcher's own browser profile) and open Camstrument again: it asks again. |
 | No camera found | `v4l2-ctl --list-devices` should list your webcam by name. Try another USB port, or unplug and replug it. |
 | No sound | Check the taskbar speaker icon's output, and that the app's **Mute** isn't on. `speaker-test -t wav -c 2` plays a test sound. For the Argon jack, make sure the case's setup has been done (see above). |
-| Blank screen in kiosk mode | Wait a few seconds after login. Check the service: `systemctl status camstrument`. |
-| Chromium says "Missing X server" when started over SSH | Over SSH it can't tell the desktop uses Wayland. Add `--ozone-platform=wayland` and set `WAYLAND_DISPLAY=wayland-0` and `XDG_RUNTIME_DIR=/run/user/$(id -u)`. |
-| Port 8080 already in use | Something else uses it. Stop that, or change `PORT=` at the top of `pi/setup.sh` and run it again. |
+| Blank screen or nothing opens | Wait a few seconds after login. Run `bash ~/camstrument/pi/camstrument.sh` in a terminal to see its messages (for example, port 8080 already in use). |
+| Chromium says "Missing X server" when started over SSH | Use `pi/camstrument.sh`, which handles this. Started by hand, Chromium can't tell the desktop uses Wayland: add `--ozone-platform=wayland` and set `WAYLAND_DISPLAY=wayland-0` and `XDG_RUNTIME_DIR=/run/user/$(id -u)`. |
+| Port 8080 already in use | Something else uses it. Stop that, or start Camstrument on another port: `CAMSTRUMENT_PORT=8090 bash ~/camstrument/pi/camstrument.sh`. |
+
+## Pi Camera Module (ribbon cable)
+
+Chromium on Raspberry Pi OS Bookworm doesn't see the Camera Module directly: it isn't a USB (UVC) camera, and it's driven through libcamera. Options when you get to it:
+
+- Run the launcher through `libcamerify` (from the `libcamera-tools` package), which makes libcamera cameras look like ordinary webcams to programs that don't support libcamera. Untested here.
+- Turn PipeWire camera support back on (remove `--disable-features=WebRtcPipeWireCamera` from `pi/camstrument.sh`). Desktop apps then reach cameras through the desktop's camera portal, which can include libcamera cameras, at the cost of an extra "Turn on camera?" prompt. The launcher turns it off because, with a USB webcam, it only adds that prompt.

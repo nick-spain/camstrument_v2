@@ -125,6 +125,16 @@ export class AudioEngine {
    * @param {number} velocity 0..1
    * @param {number} pan -1..1
    */
+  /** A MediaStream of the final mix, for recording. */
+  recordStream() {
+    if (!this.ctx) return null;
+    if (!this.recordDest) {
+      this.recordDest = this.ctx.createMediaStreamDestination();
+      this.analyser.connect(this.recordDest);
+    }
+    return this.recordDest.stream;
+  }
+
   play(midi, velocity, pan, s) {
     if (!this.running) return;
     const ctx = this.ctx;

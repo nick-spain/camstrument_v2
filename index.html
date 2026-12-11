@@ -14,12 +14,14 @@
   <body>
     <canvas id="stage" aria-label="Camstrument visuals"></canvas>
     <video id="video" playsinline muted hidden></video>
+    <input type="file" id="file-input" accept="video/*" hidden />
 
     <div id="hud" hidden></div>
     <div id="toast" role="status" hidden></div>
 
     <nav id="toolbar" aria-label="Controls">
       <button id="btn-settings" title="Settings (S)">Settings</button>
+      <button id="btn-record" title="Record a video (R)" aria-pressed="false">Record</button>
       <button id="btn-mute" title="Mute (M)" aria-pressed="false">Mute</button>
       <button id="btn-fullscreen" title="Full screen (F)">Full screen</button>
     </nav>
@@ -31,7 +33,7 @@
         <button id="btn-close-panel" aria-label="Close settings">✕</button>
       </header>
       <div id="panel-body"></div>
-      <p class="panel-keys">Keys: <kbd>S</kbd> settings · <kbd>M</kbd> mute · <kbd>F</kbd> full screen · <kbd>L</kbd> note names</p>
+      <p class="panel-keys">Keys: <kbd>S</kbd> settings · <kbd>M</kbd> mute · <kbd>F</kbd> full screen · <kbd>R</kbd> record · <kbd>L</kbd> note names</p>
     </aside>
 
     <section id="start">
@@ -40,6 +42,7 @@
         <p>Move in front of your camera to play music. Each square of the grid is a note: wave a hand through it to play it.</p>
         <div class="buttons">
           <button id="btn-start-camera" class="primary">Start with camera</button>
+          <button id="btn-start-file">Use a video file</button>
           <button id="btn-start-demo">Try the demo (no camera)</button>
         </div>
         <p id="start-error" role="alert"></p>

@@ -1,6 +1,6 @@
 # Camstrument v2: how the original works, and the plan
 
-Status: Phases 1–3 built, plus fingertip mode (2026-12-10). Phase 3's Pi script is untested on the Pi. See "Changes since the first draft" and "Phase 2" at the end.
+Status: Phases 1–3 built, plus fingertip mode (2026-12-10), tested on the Pi 5 over SSH (2026-12-11), plus features from Sean Brewer's talk (see "What the 2015 talk adds" at the end).
 
 ## 1. What's in this repo today
 
@@ -13,7 +13,7 @@ Sean Brewer's original is two public repos from May 2015:
 | [seabre/camstrument_client](https://github.com/seabre/camstrument_client) | Python 2 + OpenCV 2 | Watches the camera and sends "motion in cell x,y" messages over UDP |
 | [seabre/overtone-in-motion](https://github.com/seabre/overtone-in-motion) | Clojure + Overtone (a SuperCollider front end) | Listens on UDP port 10001 and plays a piano note for each message |
 
-The demo video, "Computer Vision With Python And OpenCV w/Sean Brewer", is a recorded talk; the client README points to the demo at about 30:00. I could only read the title. YouTube returned no description, chapters, transcript or video to the fetcher, so everything below comes from the code.
+The demo video, ["Computer Vision With Python And OpenCV w/Sean Brewer"](https://www.youtube.com/watch?v=cpfBpndtUmU) (May 2015, 44 min), is a recorded meetup talk. This section was first written from the code alone; the talk is summarized in "What the 2015 talk adds" at the end.
 
 ## 2. How the original works
 
@@ -125,10 +125,30 @@ Goal: a background instrument you play while walking around. The camera keeps yo
 
 Order: body-tracking mode first (works with any camera), then motors once the hardware is chosen.
 
-## Phase 3 (built; Pi part untested)
+## Phase 3 (done)
 
 - **Installable and offline:** a web app manifest, icons and a service worker. The app's own files are fetched network-first, so edits show up, with the cached copy used offline. The MediaPipe files are cached after first use. Tested in the browser: with the server stopped, the app reloaded, auto-started and loaded hand tracking from the cache.
 - **`serve.py`:** a cross-platform local server (Python 3, no installs). It sets file types explicitly (Windows can serve .js as text/plain, which breaks modules) and refuses a port that's already in use.
 - **Auto-start:** `?autostart=camera|demo` skips the start screen. If the browser blocks sound until a click, the app shows "tap to turn the sound on" instead of hanging.
 - **Raspberry Pi:** `pi/setup.sh` installs a systemd service for the server and an app-menu entry, and with `--kiosk` adds a labwc autostart entry that opens Chromium full screen with camera and sound allowed. `pi/README.md` covers hardware (USB webcam; audio via the Argon ONE V5 jack, HDMI or USB), setup, updating and troubleshooting.
-- **Not done yet:** running the script on the real Pi. That's planned over SSH (needs a login key from this PC, with your OK). Also: the exact Argon V5 audio setup (follow Argon's manual), and measuring fingertip-mode speed on the Pi.
+- **Tested on the Pi 5** over SSH: demo mode in kiosk ran at about 23 fps. The always-on service was later replaced by `pi/camstrument.sh`, which runs the server only while the app is open. Still open: the exact Argon V5 audio setup (follow Argon's manual).
+
+## What the 2015 talk adds
+
+From the full transcript and a look at the recording (the projected slides aren't readable in it):
+
+- **Setup:** a webcam on a Banana Pi (a Raspberry Pi 2-class board with gigabit Ethernet) ran the Python/OpenCV detector and sent the active grid cell to a laptop running Clojure/Overtone, which made the sound. He first wrote the detector in Clojure too, but it was too slow on the board.
+- **Detection, built up step by step:** a single frame difference (picked up the ceiling's duct work when he moved fast), then three-frame differencing combined with a bitwise AND (removed those artifacts), then erosion to remove speckles from lighting. Then an 8×8 grid, and a cell plays when its average brightness in the motion image passes a threshold. v2 does all of this, plus the shadow, noise and flash handling.
+- **Music:** the 8×8 grid was mapped to a **D minor 7** chord. He meant it to **change chords** over time but it wasn't working that night. He said his grid "doesn't sound like I think it should".
+- **Playing along:** he played a Misa Kitara (a guitar-like touch-screen instrument that speaks OSC) on top of the camera's notes.
+- **Uses he described:** point it at anything with a repeating pattern (a ceiling fan) for a continuous piece; point it at a video playing on a screen; put cameras around the city (in front of the library, at traffic) and "play the city"; stream the sound online.
+- **Audience ideas:** save the video; instead of a grid, use the motion's direction and strength (a vector) to pick notes.
+
+**Added to v2 from this:** chord mode with timed progressions (and a one-chord vamp), a "2015 demo: D minor 7" preset, video files as an input, recording to a video file, and MIDI output for playing along or recording into a DAW.
+
+**Later ideas from the talk:**
+
+- **Direction mode:** compute the overall motion direction and strength (optical flow or the motion centroid) and map angle to pitch and strength to volume, instead of grid cells.
+- **Camera node and sound node:** like the 2015 split, run detection on one device (say, the second Pi with the ribbon camera and touch screen) and send notes over the network (WebSocket or OSC) to another that makes the sound. Fits with the follow-me camera idea.
+- **Network camera input:** play from an IP camera or stream, for the "play the city" idea.
+

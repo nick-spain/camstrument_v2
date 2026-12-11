@@ -1,7 +1,7 @@
 // Every adjustable setting, its control, and its default, in one place.
 // The settings panel is generated from SCHEMA, and values persist in localStorage.
 
-import { NOTE_NAMES, SCALES } from './music.js';
+import { NOTE_NAMES, SCALES, PROGRESSIONS } from './music.js';
 import { INSTRUMENTS } from './audio.js';
 
 const STORAGE_KEY = 'camstrument.settings.v1';
@@ -34,7 +34,8 @@ export const SCHEMA = [
     group: 'Input',
     items: [
       { key: 'source', label: 'Source', type: 'select', default: 'camera',
-        options: [{ value: 'camera', label: 'Camera' }, { value: 'demo', label: 'Demo (no camera)' }] },
+        options: [{ value: 'camera', label: 'Camera' }, { value: 'file', label: 'Video file' }, { value: 'demo', label: 'Demo (no camera)' }],
+        help: 'A video file works like a camera pointed at a screen: try a busy street, a ceiling fan or waves.' },
       { key: 'cameraId', label: 'Camera', type: 'select', default: '',
         options: [{ value: '', label: 'Default camera' }], showIf: (s) => s.source === 'camera' },
       { key: 'mirror', label: 'Mirror image', type: 'toggle', default: true },
@@ -68,8 +69,14 @@ export const SCHEMA = [
   {
     group: 'Music',
     items: [
+      { key: 'chords', label: 'Chords', type: 'select', default: 'off',
+        options: Object.entries(PROGRESSIONS).map(([value, p]) => ({ value, label: p.label })),
+        help: 'Plays only the notes of a chord that changes over time, so everything you play fits together.' },
+      { key: 'chordSecs', label: 'Change chord every', type: 'range', min: 1, max: 16, step: 0.5, default: 4,
+        format: (v) => v + ' s', showIf: (s) => s.chords !== 'off' && s.chords !== 'vamp' },
       { key: 'scale', label: 'Scale', type: 'select', default: 'majorPentatonic',
-        options: Object.entries(SCALES).map(([value, s]) => ({ value, label: s.label })) },
+        options: Object.entries(SCALES).map(([value, s]) => ({ value, label: s.label })),
+        showIf: (s) => s.chords === 'off' },
       { key: 'root', label: 'Key', type: 'select', default: 0,
         options: NOTE_NAMES.map((n, i) => ({ value: i, label: n })) },
       { key: 'octave', label: 'Lowest octave', type: 'range', min: 1, max: 6, step: 1, default: 3 },
@@ -90,6 +97,10 @@ export const SCHEMA = [
       { key: 'velocitySens', label: 'Dynamics', type: 'range', min: 0, max: 1, step: 0.05, default: 0.7, format: pct,
         help: 'How much more motion makes a louder note. 0 = every note the same volume.' },
       { key: 'volume', label: 'Volume', type: 'range', min: 0, max: 1, step: 0.01, default: 0.7, format: pct },
+      { key: 'midiOut', label: 'Send notes to MIDI devices', type: 'toggle', default: false,
+        help: 'Plays your synth or DAW too. Turn Volume down to hear only the MIDI instrument.' },
+      { key: 'midiChannel', label: 'MIDI channel', type: 'range', min: 1, max: 16, step: 1, default: 1,
+        showIf: (s) => s.midiOut },
       { key: 'length', label: 'Note length', type: 'range', min: 0.2, max: 3, step: 0.05, default: 1,
         format: (v) => v.toFixed(2) + '×' },
       { key: 'brightness', label: 'Brightness', type: 'range', min: 0, max: 1, step: 0.01, default: 0.5, format: pct },
@@ -160,6 +171,8 @@ function save() {
 
 /** The live settings object: modules read it every frame. */
 export const settings = { ...DEFAULTS, ...load() };
+// A chosen video file can't be reopened after a reload.
+if (settings.source === 'file') settings.source = 'camera';
 
 const listeners = new Set();
 
