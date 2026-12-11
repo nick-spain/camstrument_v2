@@ -17,6 +17,8 @@ export class Visuals {
     this.maskImage = null;
     this.n = 0;
     this.ripples = [];
+    this.particles = [];
+    this.heat = null;
     this.rect = { x: 0, y: 0, w: 0, h: 0 };
     this.resize();
     window.addEventListener('resize', () => this.resize());
@@ -36,6 +38,7 @@ export class Visuals {
     this.glow = new Float32Array(this.n);
     this.cellMidi = new Int16Array(this.n);
     this.ripples = [];
+    this.particles = [];
   }
 
   /** Called when a cell plays a note. */
@@ -47,6 +50,26 @@ export class Visuals {
     if (s.ripples) {
       this.ripples.push({ cell, midi, age: 0, v: velocity });
       if (this.ripples.length > 80) this.ripples.shift();
+    }
+    if (s.particles) {
+      const count = Math.round(6 + 12 * velocity);
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const speed = (0.2 + Math.random() * 0.8) * (0.6 + velocity);
+        this.particles.push({
+          cell,
+          midi,
+          // position/velocity in cell units, relative to the cell center
+          x: 0,
+          y: 0,
+          vx: Math.cos(a) * speed,
+          vy: Math.sin(a) * speed - 0.4,
+          age: 0,
+          life: 0.8 + Math.random() * 0.8,
+          size: 1 + Math.random() * 2.5,
+        });
+      }
+      if (this.particles.length > 900) this.particles.splice(0, this.particles.length - 900);
     }
   }
 
@@ -105,14 +128,31 @@ export class Visuals {
         this.maskCanvas.width = mw;
         this.maskCanvas.height = mh;
         this.maskImage = this.maskCtx.createImageData(mw, mh);
+        this.heat = new Float32Array(mw * mh);
       }
       const [r, g, b] = hexToRgb(s.maskColor);
       const d = this.maskImage.data;
-      for (let i = 0, j = 0; i < mask.length; i++, j += 4) {
-        d[j] = r;
-        d[j + 1] = g;
-        d[j + 2] = b;
-        d[j + 3] = mask[i] ? 255 : 0;
+      if (s.maskStyle === 'heat') {
+        // Glowing trail: motion "heats" pixels, which then cool down over time.
+        // Hot pixels shift toward white.
+        const heat = this.heat;
+        const cool = Math.exp(-dt / Math.max(0.05, s.maskFade));
+        for (let i = 0, j = 0; i < mask.length; i++, j += 4) {
+          const v = mask[i] ? 1 : heat[i] * cool;
+          heat[i] = v;
+          const white = v * v * 160;
+          d[j] = Math.min(255, r + white);
+          d[j + 1] = Math.min(255, g + white);
+          d[j + 2] = Math.min(255, b + white);
+          d[j + 3] = v * 255;
+        }
+      } else {
+        for (let i = 0, j = 0; i < mask.length; i++, j += 4) {
+          d[j] = r;
+          d[j + 1] = g;
+          d[j + 2] = b;
+          d[j + 3] = mask[i] ? 255 : 0;
+        }
       }
       this.maskCtx.putImageData(this.maskImage, 0, 0);
       ctx.save();
@@ -183,6 +223,25 @@ export class Visuals {
       ctx.stroke();
     }
     this.ripples = this.ripples.filter((r) => r.age < 1.2);
+
+    // Particles
+    const unit = Math.min(cellW, cellH);
+    for (const p of this.particles) {
+      p.age += dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 0.9 * dt; // gentle gravity
+      p.vx *= 0.985;
+      const t = p.age / p.life;
+      if (t >= 1) continue;
+      const px = x + ((p.cell % cols) + 0.5) * cellW + p.x * unit;
+      const py = y + (Math.floor(p.cell / cols) + 0.5) * cellH + p.y * unit;
+      ctx.fillStyle = this._color(p.midi, (1 - t) * 0.9, s, 70);
+      ctx.beginPath();
+      ctx.arc(px, py, p.size * this.dpr * (1 - t * 0.5), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    this.particles = this.particles.filter((p) => p.age < p.life);
     ctx.restore();
 
     // Grid lines

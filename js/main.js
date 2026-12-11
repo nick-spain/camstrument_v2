@@ -92,7 +92,7 @@ $('#btn-start-demo').addEventListener('click', () => begin('demo'));
 
 onSettingsChange(async (key) => {
   if (AUDIO_KEYS.has(key)) audio.apply(settings);
-  if (['procWidth', 'mirror', 'cols', 'rows'].includes(key)) motion.reset();
+  if (['procWidth', 'mirror', 'cols', 'rows', 'smoothing'].includes(key)) motion.reset();
   if (started && (key === 'source' || key === 'cameraId')) {
     try {
       await startInput();
@@ -184,8 +184,9 @@ function frame(t) {
         const row = Math.floor(hit.cell / res.cols);
         const midi = cellMidi(col, row, res.cols, res.rows, settings);
         const pan = (((col + 0.5) / res.cols) * 2 - 1) * settings.stereo;
-        audio.play(midi, hit.velocity, pan, settings);
-        visuals.noteHit(hit.cell, midi, hit.velocity, settings);
+        const velocity = 1 - settings.velocitySens + settings.velocitySens * hit.velocity;
+        audio.play(midi, velocity, pan, settings);
+        visuals.noteHit(hit.cell, midi, velocity, settings);
         stats.notes++;
       }
     }
@@ -212,6 +213,8 @@ function frame(t) {
         `${Math.round(stats.frames / sec)} fps · ` +
         `${Math.round(stats.detections / sec)} detections/s · ` +
         `motion ${lastMotion ? (lastMotion.amount * 100).toFixed(1) : 0}% · ` +
+        `threshold ${motion.effThreshold} (noise ${motion.noise.toFixed(1)}) · ` +
+        (motion.flash ? 'lighting change ignored · ' : '') +
         `${Math.round(stats.notes / sec)} notes/s · ` +
         `${audio.voices} voices · audio ${audio.ctx ? audio.ctx.state : 'off'}`;
     }
@@ -228,4 +231,4 @@ document.addEventListener('pointerdown', () => {
 });
 
 // Expose for debugging in the browser console.
-window.camstrument = { settings, audio, motion, trigger };
+window.camstrument = { settings, audio, motion, trigger, demo, setSetting };

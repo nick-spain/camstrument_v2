@@ -1,6 +1,6 @@
 # Camstrument v2: how the original works, and the plan
 
-Status: Phase 1 built (2026-12-10). See "Changes since the first draft" at the end.
+Status: Phases 1 and 2 built (2026-12-10). See "Changes since the first draft" and "Phase 2" at the end.
 
 ## 1. What's in this repo today
 
@@ -98,3 +98,11 @@ I'll check with you before each phase. Phase 1 is ready to start once you approv
 - **Visuals and settings came forward into Phase 1** (you asked to see and tweak the visuals and sound). The panel already covers detection, grid, scale/key, instrument, reverb/echo, and many visual options (camera opacity, motion overlay color, glow shape/fade, ripples, trails, note names, spectrum). Settings persist in localStorage.
 - **Demo mode** (a fake camera with moving shapes) so visitors without a webcam, or who'd rather not share it, can still try it.
 - **Phase 2 is now mostly about feel:** presets, better default sounds, more visual styles, and tuning against a real camera.
+
+## Phase 2 (done)
+
+- **Shadows and low light** (from testing with a real webcam): a shadow filter that ignores changes in brightness alone, unless the color changes too. Also optional noise smoothing, a threshold that rises automatically with camera noise, and rejection of frames where most of the image changes at once (lights, auto-exposure). The stats overlay shows the live threshold and noise level.
+- **Presets:** 7 style presets (sound + visuals), 2 room presets (detection only), and your own saved presets.
+- **New visuals:** a glowing motion trail (the default motion style) and particle bursts on each note.
+- **Sound:** a kalimba voice, and a Dynamics control (how much motion affects loudness).
+- **Limits:** the demo's synthetic hands can't show real shadows or a dark room. The filter defaults are a starting point to tune with a real camera.

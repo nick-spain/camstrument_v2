@@ -5,6 +5,7 @@ import { midiToFreq } from './music.js';
 
 export const INSTRUMENTS = {
   marimba: 'Marimba',
+  kalimba: 'Kalimba',
   keys: 'Soft keys',
   bell: 'Glass bell',
   pluck: 'Pluck',
@@ -204,6 +205,20 @@ export class AudioEngine {
         out.gain.linearRampToValueAtTime(amp * 0.27, hold);
         end = hold + 2.2 * len;
         out.gain.exponentialRampToValueAtTime(0.0001, end);
+        break;
+      }
+      case 'kalimba': {
+        // Thumb piano: pure tone plus a bright, inharmonic "tine" partial and a soft click.
+        osc('sine', f, out);
+        const tine = ctx.createGain();
+        tine.connect(out);
+        osc('sine', f * 5.4, tine);
+        perc(tine.gain, t, 0.001, 0.2 + bright * 0.4, 0.08 * len);
+        const click = ctx.createGain();
+        click.connect(out);
+        osc('triangle', f * 12, click);
+        perc(click.gain, t, 0.0005, 0.05 + bright * 0.1, 0.015);
+        end = perc(out.gain, t, 0.002, amp * 0.9, 1.4 * len);
         break;
       }
       case 'chip': {

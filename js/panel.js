@@ -1,9 +1,71 @@
 // Builds the settings panel from SCHEMA and keeps it in sync with `settings`.
 
 import { SCHEMA, settings, setSetting, onSettingsChange } from './settings.js';
+import { BUILTIN, userPresets, applyPreset, saveCurrentAs, deleteUserPreset } from './presets.js';
+
+function buildPresets(container) {
+  const details = document.createElement('details');
+  details.open = true;
+  details.innerHTML = `
+    <summary>Presets</summary>
+    <label class="ctl ctl-select">
+      <span class="ctl-name">Load a preset</span>
+      <select id="preset-select"></select>
+      <small class="ctl-help">Style presets change sound and visuals. Room presets only tune motion detection.</small>
+    </label>
+    <div class="preset-buttons">
+      <button type="button" id="preset-save">Save current as…</button>
+      <button type="button" id="preset-delete" disabled>Delete</button>
+    </div>`;
+  container.append(details);
+  const select = details.querySelector('#preset-select');
+  const del = details.querySelector('#preset-delete');
+
+  function fill(selected = '') {
+    const opt = (value, label) => `<option value="${value}">${label.replace(/[<&"]/g, '')}</option>`;
+    const mine = userPresets();
+    select.innerHTML =
+      opt('', 'Choose…') +
+      `<optgroup label="Styles">${BUILTIN.filter((p) => p.kind === 'style').map((p) => opt('b:' + p.id, p.name)).join('')}</optgroup>` +
+      `<optgroup label="Room">${BUILTIN.filter((p) => p.kind === 'room').map((p) => opt('b:' + p.id, p.name)).join('')}</optgroup>` +
+      (mine.length
+        ? `<optgroup label="My presets">${mine.map((p, i) => opt('u:' + i, p.name)).join('')}</optgroup>`
+        : '');
+    select.value = selected;
+    del.disabled = !select.value.startsWith('u:');
+  }
+
+  const find = (value) => {
+    if (value.startsWith('b:')) return BUILTIN.find((p) => 'b:' + p.id === value);
+    if (value.startsWith('u:')) return userPresets()[Number(value.slice(2))];
+    return null;
+  };
+
+  select.addEventListener('change', () => {
+    const p = find(select.value);
+    if (p) applyPreset(p);
+    del.disabled = !select.value.startsWith('u:');
+  });
+  details.querySelector('#preset-save').addEventListener('click', () => {
+    const name = (window.prompt('Name for this preset:') || '').trim();
+    if (!name) return;
+    saveCurrentAs(name);
+    const i = userPresets().findIndex((p) => p.name === name);
+    fill('u:' + i);
+  });
+  del.addEventListener('click', () => {
+    const p = find(select.value);
+    if (p && window.confirm(`Delete the preset "${p.name}"?`)) {
+      deleteUserPreset(p.name);
+      fill();
+    }
+  });
+  fill();
+}
 
 export function buildPanel(container) {
   const controls = new Map(); // key -> { item, row, input, output }
+  buildPresets(container);
 
   for (const group of SCHEMA) {
     const details = document.createElement('details');

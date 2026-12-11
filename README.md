@@ -20,11 +20,15 @@ Opening `index.html` directly from disk won't work: browsers only allow the came
 ## Controls
 
 - **Settings** (or <kbd>S</kbd>): every detection, music, sound and visual setting, saved in your browser.
+- **Presets** (top of the settings panel): *style* presets change the sound and visuals; *room* presets only tune motion detection for your lighting. **Save current as…** stores your own.
 - <kbd>M</kbd> mute, <kbd>F</kbd> full screen, <kbd>L</kbd> show note names.
 
 Tuning tips:
 
-- Notes firing when nothing moves (noisy camera, flickering lights): raise **Pixel change threshold** or **Cell trigger level**.
+- Shadows playing notes: raise **Ignore shadows**, or load the **Room: low light / shadows** preset. It works by ignoring changes that make a spot darker or lighter without changing its color. Set it too high and a gray sleeve on a gray wall gets ignored too.
+- Grainy image in low light: keep **Auto-adjust to camera noise** on, and try **Noise smoothing: Light**. The stats overlay shows the threshold it's using and the noise level it measures.
+- Whole picture flickering when lights change or the camera re-exposes: lower **Ignore lighting flashes**.
+- Notes firing when nothing moves: raise **Pixel change threshold** or **Cell trigger level**.
 - Too busy: raise **Note cooldown**, lower **Max new notes per frame**, or turn off **Repeat while moving**.
 - Raspberry Pi or a slow laptop: set **Detection resolution** to 80 or 120.
 
@@ -34,11 +38,12 @@ Tuning tips:
 |---|---|
 | `js/camera.js` | Opens the webcam with `getUserMedia` |
 | `js/demo.js` | A fake camera with moving shapes, for people without a webcam |
-| `js/motion.js` | Three-frame differencing on a small grayscale copy of each frame, then motion per grid cell |
+| `js/motion.js` | Three-frame differencing on a small copy of each frame, with a shadow filter (color vs brightness), auto noise threshold and lighting-flash rejection, then motion per grid cell |
 | `js/music.js` | Scales, cell → note mapping, and when a cell triggers (cooldown, hysteresis, notes-per-frame cap) |
-| `js/audio.js` | Web Audio synth voices (marimba, keys, bell, pluck, pad, chiptune), reverb, echo, compressor |
-| `js/visuals.js` | Canvas drawing: camera, motion overlay, note glows, ripples, labels, spectrum |
+| `js/audio.js` | Web Audio synth voices (marimba, kalimba, keys, bell, pluck, pad, chiptune), reverb, echo, compressor |
+| `js/visuals.js` | Canvas drawing: camera, motion overlay (solid or glowing trail), note glows, ripples, particles, labels, spectrum |
 | `js/settings.js` | Every setting with its default; the panel is generated from this list |
+| `js/presets.js` | Built-in style and room presets, and your saved ones |
 | `js/panel.js` | The settings panel |
 | `js/main.js` | Wires everything together and runs the frame loop |
 
