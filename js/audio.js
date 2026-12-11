@@ -49,7 +49,7 @@ export class AudioEngine {
   /** Must be called from a click/tap (browser autoplay rules). */
   async start(s) {
     if (this.ctx) {
-      await this.ctx.resume();
+      await this._tryResume();
       return;
     }
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -82,7 +82,12 @@ export class AudioEngine {
     this.comp.connect(this.master).connect(this.analyser).connect(ctx.destination);
 
     this.apply(s, true);
-    await ctx.resume();
+    await this._tryResume();
+  }
+
+  /** resume() can stay pending until the user clicks (autoplay rules): don't wait forever. */
+  _tryResume() {
+    return Promise.race([this.ctx.resume().catch(() => {}), new Promise((r) => setTimeout(r, 300))]);
   }
 
   /** Push current settings into the audio graph. */

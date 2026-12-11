@@ -282,5 +282,29 @@ document.addEventListener('pointerdown', () => {
   if (started && audio.ctx && audio.ctx.state !== 'running') audio.ctx.resume();
 });
 
+// ---------- kiosk / auto-start ----------
+// ?autostart=camera (or demo) skips the start screen: used by the Raspberry Pi
+// kiosk. Audio may still need one tap unless the browser allows autoplay
+// (the Pi kiosk starts Chromium with --autoplay-policy=no-user-gesture-required).
+const params = new URLSearchParams(location.search);
+const autostart = params.get('autostart');
+if (autostart === 'camera' || autostart === 'demo') {
+  begin(autostart).then(() => {
+    if (started && audio.ctx && audio.ctx.state !== 'running') {
+      showToast('Tap or click anywhere to turn the sound on.', 0);
+      document.addEventListener('pointerdown', () => (toast.hidden = true), { once: true });
+    }
+  });
+}
+
+// ---------- offline support ----------
+// Register the service worker (needs https or localhost) so the app works
+// offline and can be installed as an app.
+if ('serviceWorker' in navigator && window.isSecureContext) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch((e) => console.warn('Offline support unavailable:', e));
+  });
+}
+
 // Expose for debugging in the browser console.
 window.camstrument = { settings, audio, motion, trigger, demo, setSetting, handTracker, fingerTrigger };

@@ -1,6 +1,6 @@
 # Camstrument v2: how the original works, and the plan
 
-Status: Phases 1 and 2 built, plus fingertip mode (2026-12-10). See "Changes since the first draft" and "Phase 2" at the end.
+Status: Phases 1–3 built, plus fingertip mode (2026-12-10). Phase 3's Pi script is untested on the Pi. See "Changes since the first draft" and "Phase 2" at the end.
 
 ## 1. What's in this repo today
 
@@ -124,3 +124,11 @@ Goal: a background instrument you play while walking around. The camera keeps yo
 3. **Wider view alternative:** a wide-angle webcam might be enough with no motors at all.
 
 Order: body-tracking mode first (works with any camera), then motors once the hardware is chosen.
+
+## Phase 3 (built; Pi part untested)
+
+- **Installable and offline:** a web app manifest, icons and a service worker. The app's own files are fetched network-first, so edits show up, with the cached copy used offline. The MediaPipe files are cached after first use. Tested in the browser: with the server stopped, the app reloaded, auto-started and loaded hand tracking from the cache.
+- **`serve.py`:** a cross-platform local server (Python 3, no installs). It sets file types explicitly (Windows can serve .js as text/plain, which breaks modules) and refuses a port that's already in use.
+- **Auto-start:** `?autostart=camera|demo` skips the start screen. If the browser blocks sound until a click, the app shows "tap to turn the sound on" instead of hanging.
+- **Raspberry Pi:** `pi/setup.sh` installs a systemd service for the server and an app-menu entry, and with `--kiosk` adds a labwc autostart entry that opens Chromium full screen with camera and sound allowed. `pi/README.md` covers hardware (USB webcam; audio via the Argon ONE V5 jack, HDMI or USB), setup, updating and troubleshooting.
+- **Not done yet:** running the script on the real Pi. That's planned over SSH (needs a login key from this PC, with your OK). Also: the exact Argon V5 audio setup (follow Argon's manual), and measuring fingertip-mode speed on the Pi.
