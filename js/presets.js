@@ -14,9 +14,15 @@ export const CALIBRATION_KEYS = [
 export const BUILTIN = [
   { id: 'classic', name: 'Classic marimba', kind: 'style', values: {} },
   {
-    // Sean Brewer's 2015 demo: an 8x8 grid mapped to a D minor 7 chord.
+    // Sean Brewer's 2015 demo: an 8x8 grid mapped to a D minor 7 chord, played on
+    // piano, with his white-on-black motion window as the picture. His code sent
+    // every active cell on every frame, so short cooldown, more notes per frame.
     id: 'brewer2015', name: '2015 demo: D minor 7', kind: 'style',
-    values: { chords: 'vamp', root: 2, octave: 3, instrument: 'keys', cols: 8, rows: 8, cooldown: 250, maxNotes: 3 },
+    values: {
+      chords: 'vamp', root: 2, octave: 3, instrument: 'keys', cols: 8, rows: 8, cooldown: 150, maxNotes: 4,
+      cameraOpacity: 0, maskStyle: 'solid', maskColor: '#ffffff', maskOpacity: 1, glowIntensity: 0.35,
+      ripples: false, particles: false, spectrum: false, gridOpacity: 0.25,
+    },
   },
   {
     id: 'ambient', name: 'Ambient pads', kind: 'style',

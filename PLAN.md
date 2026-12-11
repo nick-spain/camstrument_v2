@@ -135,16 +135,18 @@ Order: body-tracking mode first (works with any camera), then motors once the ha
 
 ## What the 2015 talk adds
 
-From the full transcript and a look at the recording (the projected slides aren't readable in it):
+From the full transcript and the recording at 720p (its highest), with the projector zoomed to fill the frame so the slides and code are readable:
 
 - **Setup:** a webcam on a Banana Pi (a Raspberry Pi 2-class board with gigabit Ethernet) ran the Python/OpenCV detector and sent the active grid cell to a laptop running Clojure/Overtone, which made the sound. He first wrote the detector in Clojure too, but it was too slow on the board.
 - **Detection, built up step by step:** a single frame difference (picked up the ceiling's duct work when he moved fast), then three-frame differencing combined with a bitwise AND (removed those artifacts), then erosion to remove speckles from lighting. Then an 8×8 grid, and a cell plays when its average brightness in the motion image passes a threshold. v2 does all of this, plus the shadow, noise and flash handling.
+- **The code on screen** matches the published `camstrument_client` line for line: `bitwise_and` of the two differences, threshold, erode with a 2×2 kernel, tiles from `GRID_COUNT`, and `is_b_or_w`, which calls a tile active when its mean in the motion image is above about 2 out of 255 (under 1% of the tile moving). Every active tile was sent on every frame, with no cooldown.
+- **What it looked like:** while explaining the code he showed the motion window: sparse white strokes, mostly outlines, on black. The live demo had no picture at all (the projector showed the "DEMO" slide); the Banana Pi just made the laptop play notes. An audience member held up a phone playing a video to the camera.
 - **Music:** the 8×8 grid was mapped to a **D minor 7** chord. He meant it to **change chords** over time but it wasn't working that night. He said his grid "doesn't sound like I think it should".
 - **Playing along:** he played a Misa Kitara (a guitar-like touch-screen instrument that speaks OSC) on top of the camera's notes.
 - **Uses he described:** point it at anything with a repeating pattern (a ceiling fan) for a continuous piece; point it at a video playing on a screen; put cameras around the city (in front of the library, at traffic) and "play the city"; stream the sound online.
 - **Audience ideas:** save the video; instead of a grid, use the motion's direction and strength (a vector) to pick notes.
 
-**Added to v2 from this:** chord mode with timed progressions (and a one-chord vamp), a "2015 demo: D minor 7" preset, video files as an input, recording to a video file, and MIDI output for playing along or recording into a DAW.
+**Added to v2 from this:** chord mode with timed progressions (and a one-chord vamp), a "2015 demo: D minor 7" preset (piano, short cooldown, and his white-on-black motion look), video files as an input, recording to a video file, and MIDI output for playing along or recording into a DAW.
 
 **Later ideas from the talk:**
 
