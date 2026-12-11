@@ -1,0 +1,93 @@
+# Camstrument v2: how the original works, and the plan
+
+Status: first-pass write-up, waiting for approval. Written 2026-12-10.
+
+## 1. What's in this repo today
+
+`nick-spain/camstrument_v2` is a new repo, not a GitHub fork. It contains only a README, so there is no code to port yet.
+
+Sean Brewer's original is two public repos from May 2015:
+
+| Repo | Language | Role |
+|---|---|---|
+| [seabre/camstrument_client](https://github.com/seabre/camstrument_client) | Python 2 + OpenCV 2 | Watches the camera and sends "motion in cell x,y" messages over UDP |
+| [seabre/overtone-in-motion](https://github.com/seabre/overtone-in-motion) | Clojure + Overtone (a SuperCollider front end) | Listens on UDP port 10001 and plays a piano note for each message |
+
+The demo video, "Computer Vision With Python And OpenCV w/Sean Brewer", is a recorded talk; the client README points to the demo at about 30:00. I could only read the title. YouTube returned no description, chapters, transcript or video to the fetcher, so everything below comes from the code.
+
+## 2. How the original works
+
+**Camera side** (`camstrument_client.py`):
+
+1. Opens camera `CAMERA` (default 0) with `cv2.VideoCapture` and keeps the last three frames in grayscale.
+2. **Three-frame differencing:** `absdiff(next, curr) AND absdiff(curr, prev)`. Something counts as motion only when a pixel changed across both frame pairs, which filters out one-frame noise.
+3. Thresholds the result to black and white (`THRESHOLD`, default 20 of 255), then erodes it with a 2×2 kernel to remove speckles.
+4. Splits the frame into a `GRID_COUNT` × `GRID_COUNT` grid (default 8×8). Any cell with motion pixels sends the UDP string `"x,y"` (column,row) to `IP:PORT` (default 127.0.0.1:10001).
+5. `DEBUG=True` shows the motion mask in a window, and Esc quits.
+
+**Sound side** (`motion.clj`):
+
+1. Loads Overtone's sampled piano and builds a note table with 8 rows, each holding the E4 pentatonic scale.
+2. For each UDP packet `"x,y"` it plays `notes[x][y]` on the piano at volume 0.5. In other words, the column picks the row of the note table and the camera row picks the note.
+3. It also has some unrelated code for an OSC "GridStrument" iPad controller that drives a plucked-string synth, plus a GLSL visual (`shadertone`). Neither is part of the camera instrument.
+
+**Quirks worth knowing** (I'll fix these in v2 rather than copy them):
+
+- **No debouncing.** Every moving cell sends a message every frame, so a waving hand retriggers piano notes about 30 times a second.
+- Each pentatonic row has only 6 notes but the grid has 8 rows, so motion in the bottom two rows should look up a note that doesn't exist (`nil`). Those rows are probably silent or throw an error.
+- All 8 columns play the same scale, so left-to-right position doesn't change the sound.
+- The client is Python 2 code using the OpenCV 2 API (`xrange`, `cv2.CV_WINDOW_AUTOSIZE`). It won't run on a current Python or OpenCV without changes.
+- The sound side needs a JVM, Leiningen and a SuperCollider server. That's a heavy setup for a Raspberry Pi and impossible in a browser.
+
+The core idea is small: three-frame difference, a grid, and one note per active cell. It runs comfortably in a browser with no OpenCV at all.
+
+## 3. License: what it means for a public demo
+
+- `camstrument_client` has **no license** (the GitHub API reports `license: null`, and there's no LICENSE file). By default that means all rights reserved: you can read it, but you have no permission to copy or redistribute the code.
+- `overtone-in-motion`'s README contains the Leiningen template text ("Copyright © 2015 FIXME … Eclipse Public License"). That's boilerplate, not a clear grant, so treat this repo the same way.
+- **What follows:** write v2 from scratch in JavaScript and don't copy any of Sean's code. The technique (frame differencing, a grid, notes) is a general idea and isn't protected. Credit him on the page and in the README, e.g. "Inspired by Sean Brewer's camstrument (2015)" with links. Optionally, email him to say hello or ask him to add a license; it's a nice gesture but not required for a clean-room rewrite.
+- Choose a license for your own v2 (MIT is the simple default) and add the LICENSE file in phase 1.
+- Audio assets need their own license check. Use synthesized sounds, or samples with a clear license such as the Salamander Grand Piano (CC-BY 3.0, needs credit). Don't reuse Overtone's sample set without checking its license.
+
+## 4. Recommended architecture: one static web app, used everywhere
+
+```
+getUserMedia (webcam) ─▶ <video> ─▶ small canvas (e.g. 160×120, grayscale)
+      ─▶ 3-frame diff + threshold + speckle filter (plain JS, typed arrays)
+      ─▶ grid of cell activity (with per-cell cooldown / note-on-note-off)
+      ─▶ music mapping (scale, root, rows=pitch, columns=instrument/octave/pan)
+      ─▶ Web Audio (Tone.js: sampler or synths) ─▶ speakers
+      ─▶ overlay canvas: mirrored video + lit-up grid cells
+```
+
+- **Stack:** Vite + TypeScript, no UI framework, with Tone.js for audio. The build output is static files with no backend, and all video stays on the user's device (say so on the page; it's a good privacy point for a portfolio).
+- **Why not OpenCV.js:** it's a multi-megabyte WASM download for about 30 lines of pixel math. Doing it in plain JS on a downscaled frame is about 19k pixels per frame, which is trivial even on a Pi.
+- **Hosting:** any static host with HTTPS (getUserMedia only works on HTTPS or localhost), e.g. GitHub Pages now and a subpath of your portfolio site later. Set Vite's `base` so it works under `/camstrument/`.
+- **Running standalone on Windows, macOS, Linux and Pi:** make the same app an installable **PWA** (manifest + service worker), so after one visit it installs like an app and works offline. A one-line local server (`npx serve dist` or `python -m http.server`) covers fully offline machines.
+  - Electron or Tauri would add 100+ MB (or native build toolchains per OS) and wouldn't make the camera or audio any better, so I recommend against them unless you later need something a browser can't do, like MIDI to a DAW without Web MIDI or GPIO.
+- **Pi:** run Chromium in kiosk mode pointing at the local copy, and auto-start it on boot. Same code, nothing to fork.
+
+## 5. Raspberry Pi specifics
+
+- **Which model:** a Pi 5 (4 or 8 GB) or a Pi 4 (4 GB+) runs Chromium plus this app well. A Pi 3B+ / Zero 2 W struggles with Chromium; for those, a small headless Python version (OpenCV + a software synth) would be the fallback, but I'd only build it if you have one of those boards. **Which Pi did you get?**
+- **Camera:**
+  - A **USB webcam** is the recommended choice: it works with Chromium's getUserMedia out of the box, any cheap 720p one is fine, and it's what laptop users will have anyway.
+  - The **Pi Camera Module** (CSI ribbon) goes through libcamera, which browsers don't always see as a normal webcam. It can be made to work (e.g. libcamera's V4L2 compatibility layer), but expect extra fiddling. Treat it as an optional later step.
+- **Audio out:**
+  - The **Pi 5 has no 3.5 mm headphone jack.** Use HDMI audio (a monitor or TV with speakers), a cheap USB audio adapter, Bluetooth (adds noticeable latency, which is bad for an instrument), or an I2S DAC HAT.
+  - The Pi 4's jack works but is a bit noisy.
+  - In every case, pick the output device in Raspberry Pi OS's volume menu (PipeWire).
+- **Performance:** process at 160×120 or 320×240 and keep the camera at 640×480/30 fps. Audio latency through Chromium on PipeWire is usually 20–50 ms, which is fine for this. A heatsink or fan on a Pi 5 is worth having.
+- **Setup steps** (I'll write these out properly in phase 3): flash Raspberry Pi OS (64-bit, desktop) with Raspberry Pi Imager → plug in webcam + audio → copy the built app or clone the repo → `chromium-browser --kiosk --use-fake-ui-for-media-stream http://localhost:8080` from an autostart entry, with a tiny local static server as a systemd service. The flag auto-allows the camera prompt; only use it on your own kiosk Pi.
+
+## 6. Phased plan
+
+| Phase | What you get | Size |
+|---|---|---|
+| **1. Core web app** | Vite + TS project, MIT LICENSE, credits. Webcam → motion grid → notes in Web Audio, with debouncing, a mirrored video and grid overlay, and a "click to start" button (browsers need a click before audio can play). Runs locally in any browser. | Main chunk |
+| **2. Make it fun to play** | Controls for grid size, sensitivity, scale and root, and sound (piano sampler / synth / pads). Columns mapped to something audible (octave, pan or instrument). Reverb. Settings saved in localStorage. A "motion only" view. | Medium |
+| **3. Standalone + Pi** | PWA install + offline. Docs for running locally on Win/Mac/Linux. Pi kiosk setup script + guide, tested on your Pi with a USB webcam. | Medium; needs your Pi for testing |
+| **4. Hosting** | GitHub Pages deploy via a GitHub Actions workflow now; base-path ready for your portfolio site later. Short README with a GIF. | Small |
+| Optional | Pi Camera Module support, Web MIDI out (play a DAW or synth), a headless Python version for older Pis, hand tracking (MediaPipe) as an alternative "play mode". | Later |
+
+I'll check with you before each phase. Phase 1 is ready to start once you approve.
