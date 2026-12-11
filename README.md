@@ -20,7 +20,8 @@ Opening `index.html` directly from disk won't work: browsers only allow the came
 ## Controls
 
 - **Settings** (or <kbd>S</kbd>): every detection, music, sound and visual setting, saved in your browser.
-- **Presets** (top of the settings panel): *style* presets change the sound and visuals; *room* presets only tune motion detection for your lighting. **Save current as…** stores your own.
+- **Play with** (top of the settings panel): *Any motion* (the original idea) or *Fingertips*, which uses hand tracking so only your fingertips play: no shadows, no background movement. Fingertips can play by **touch** (a fingertip entering a square) or **pinch** (thumb and index together; keep pinching and drag to play more squares).
+- **Presets**: *style* presets change the sound and visuals; *room* presets only tune motion detection for your lighting. **Save current as…** stores your own.
 - <kbd>M</kbd> mute, <kbd>F</kbd> full screen, <kbd>L</kbd> show note names.
 
 Tuning tips:
@@ -43,11 +44,12 @@ Tuning tips:
 | `js/audio.js` | Web Audio synth voices (marimba, kalimba, keys, bell, pluck, pad, chiptune), reverb, echo, compressor |
 | `js/visuals.js` | Canvas drawing: camera, motion overlay (solid or glowing trail), note glows, ripples, particles, labels, spectrum |
 | `js/settings.js` | Every setting with its default; the panel is generated from this list |
+| `js/hands.js` | Hand tracking (MediaPipe Hand Landmarker, loaded from a CDN on first use) and fingertip/pinch triggering |
 | `js/presets.js` | Built-in style and room presets, and your saved ones |
 | `js/panel.js` | The settings panel |
 | `js/main.js` | Wires everything together and runs the frame loop |
 
-No build step and no dependencies: plain JavaScript modules, HTML and CSS.
+No build step: plain JavaScript modules, HTML and CSS. The only outside code is Google's [MediaPipe](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker) hand tracker (Apache-2.0), downloaded from jsDelivr and Google's servers (about 23 MB, then cached) only when you switch to fingertip mode.
 
 ## License
 

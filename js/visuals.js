@@ -81,11 +81,54 @@ export class Visuals {
     return `hsla(${(midi % 12) * 30},95%,${light}%,${alpha})`;
   }
 
+  _drawHands({ hands, active }, connections, x, y, w, h, s) {
+    const { ctx, dpr } = this;
+    const X = (p) => x + p.x * w;
+    const Y = (p) => y + p.y * h;
+    ctx.save();
+    if (s.skeleton) {
+      ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+      ctx.lineWidth = 2 * dpr;
+      ctx.lineCap = 'round';
+      for (const hand of hands) {
+        const p = hand.points;
+        ctx.beginPath();
+        for (const [a, b] of connections) {
+          ctx.moveTo(X(p[a]), Y(p[a]));
+          ctx.lineTo(X(p[b]), Y(p[b]));
+        }
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(255,255,255,0.7)';
+        for (const pt of p) {
+          ctx.beginPath();
+          ctx.arc(X(pt), Y(pt), 2.5 * dpr, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+    // The points that actually play: bright rings (filled while pinching)
+    const [r, g, b] = hexToRgb(s.maskColor);
+    for (const pt of active || []) {
+      ctx.beginPath();
+      ctx.arc(X(pt), Y(pt), (pt.pinching ? 11 : 8) * dpr, 0, Math.PI * 2);
+      ctx.lineWidth = 3 * dpr;
+      ctx.strokeStyle = `rgb(${r},${g},${b})`;
+      ctx.shadowColor = `rgb(${r},${g},${b})`;
+      ctx.shadowBlur = 12 * dpr;
+      ctx.stroke();
+      if (pt.pinching) {
+        ctx.fillStyle = `rgba(${r},${g},${b},0.6)`;
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
   /**
    * @param {{source?:CanvasImageSource, srcW:number, srcH:number, motion:any, s:any, dt:number,
    *          spectrum:Uint8Array|null, midiFor:(col:number,row:number)=>number}} f
    */
-  render({ source, srcW, srcH, motion, s, dt, spectrum, midiFor }) {
+  render({ source, srcW, srcH, motion, hands, connections, s, dt, spectrum, midiFor }) {
     const { ctx, canvas } = this;
     const cw = canvas.width;
     const ch = canvas.height;
@@ -277,6 +320,9 @@ export class Visuals {
       }
       ctx.restore();
     }
+
+    // Hands: skeleton and fingertips (points are 0..1 in screen orientation)
+    if (hands) this._drawHands(hands, connections, x, y, w, h, s);
 
     // Spectrum bars along the bottom
     if (s.spectrum && spectrum) {

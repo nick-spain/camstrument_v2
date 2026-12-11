@@ -12,6 +12,25 @@ const secs = (v) => v.toFixed(2) + ' s';
 
 export const SCHEMA = [
   {
+    group: 'Play with',
+    items: [
+      { key: 'playMode', label: 'Play with', type: 'select', default: 'motion',
+        options: [{ value: 'motion', label: 'Any motion' }, { value: 'hands', label: 'Fingertips (hand tracking)' }],
+        help: 'Fingertips ignores shadows and background movement. It downloads about 23 MB the first time and needs a real camera.' },
+      { key: 'handTrigger', label: 'How fingers play', type: 'select', default: 'touch',
+        options: [{ value: 'touch', label: 'Touch: fingertip entering a square' }, { value: 'pinch', label: 'Pinch: thumb + index together' }],
+        showIf: (s) => s.playMode === 'hands' },
+      { key: 'fingers', label: 'Which fingertips', type: 'select', default: 'index',
+        options: [{ value: 'index', label: 'Index fingers only' }, { value: 'all', label: 'All five' }],
+        showIf: (s) => s.playMode === 'hands' && s.handTrigger === 'touch' },
+      { key: 'numHands', label: 'Hands to track', type: 'select', default: 2,
+        options: [{ value: 1, label: 'One' }, { value: 2, label: 'Two' }],
+        showIf: (s) => s.playMode === 'hands' },
+      { key: 'skeleton', label: 'Draw hand skeleton', type: 'toggle', default: true,
+        showIf: (s) => s.playMode === 'hands' },
+    ],
+  },
+  {
     group: 'Input',
     items: [
       { key: 'source', label: 'Source', type: 'select', default: 'camera',

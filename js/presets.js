@@ -7,7 +7,7 @@ const STORAGE_KEY = 'camstrument.presets.v1';
 // Settings that depend on your room and camera, not on taste. "Style" presets
 // leave these alone; "room" presets change only these.
 export const CALIBRATION_KEYS = [
-  'source', 'cameraId', 'mirror', 'procWidth',
+  'source', 'cameraId', 'mirror', 'procWidth', 'playMode', 'handTrigger', 'fingers', 'numHands',
   'threshold', 'shadowFilter', 'smoothing', 'autoThreshold', 'flashLimit', 'denoise', 'cellThreshold',
 ];
 

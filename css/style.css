@@ -90,6 +90,24 @@ button.primary {
   pointer-events: none;
 }
 
+#toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 15;
+  max-width: min(560px, 90vw);
+  padding: 10px 16px;
+  border-radius: 10px;
+  background: rgba(16, 18, 28, 0.92);
+  border: 1px solid var(--line);
+  text-align: center;
+}
+
+#toast[hidden] {
+  display: none;
+}
+
 /* ---------- settings panel ---------- */
 
 #panel {

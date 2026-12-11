@@ -1,6 +1,6 @@
 # Camstrument v2: how the original works, and the plan
 
-Status: Phases 1 and 2 built (2026-12-10). See "Changes since the first draft" and "Phase 2" at the end.
+Status: Phases 1 and 2 built, plus fingertip mode (2026-12-10). See "Changes since the first draft" and "Phase 2" at the end.
 
 ## 1. What's in this repo today
 
@@ -106,3 +106,21 @@ I'll check with you before each phase. Phase 1 is ready to start once you approv
 - **New visuals:** a glowing motion trail (the default motion style) and particle bursts on each note.
 - **Sound:** a kalimba voice, and a Dynamics control (how much motion affects loudness).
 - **Limits:** the demo's synthetic hands can't show real shadows or a dark room. The filter defaults are a starting point to tune with a real camera.
+
+## Fingertip mode (done)
+
+- **Play with → Fingertips:** MediaPipe Hand Landmarker (v1.3.0, Apache-2.0) finds 21 points per hand, and only fingertips play the grid. Shadows and background movement are ignored. Two ways to play: *touch* (index fingers or all five) and *pinch* (thumb + index, drag while pinching).
+- **Loading:** loaded from a CDN the first time it's switched on (about 23 MB, then cached). For the offline Pi kiosk (Phase 3), bundle the files locally instead.
+- **Tested:** loading, detection on a sample photo (both hands found, 6–33 ms per frame on this PC), skeleton alignment with and without mirroring, and notes firing as fingertips cross squares. Not yet tested with a live webcam or on the Pi.
+
+## Later idea: a camera that follows you around the room
+
+Goal: a background instrument you play while walking around. The camera keeps you in the shot, and your body movement drives the sound.
+
+1. **Body tracking instead of hands.** Fingertips are too small to track from across a room. MediaPipe's Pose Landmarker (same library) tracks 33 body points (wrists, elbows, knees, head), so the music could follow arm swings, steps and where you are in the room.
+2. **Keeping you in frame, two hardware routes:**
+   - **Off-the-shelf auto-tracking webcam** (an "AI tracking" USB webcam with a built-in gimbal). It follows you by itself and shows up as a normal webcam, so it needs no code changes. The quickest path.
+   - **DIY pan-tilt on the Pi:** two servos (a pan-tilt kit or HAT) on the Pi 5. The browser can't drive the Pi's GPIO pins directly, so a small local service on the Pi would take "person is left/right/up/down of center" from the web app over a WebSocket and turn the servos. The app already knows where you are from body tracking. Needs care: smoothing so it doesn't jitter, and limits so it can't over-rotate.
+3. **Wider view alternative:** a wide-angle webcam might be enough with no motors at all.
+
+Order: body-tracking mode first (works with any camera), then motors once the hardware is chosen.

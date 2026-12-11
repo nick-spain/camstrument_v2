@@ -7,6 +7,7 @@ import { Trigger, cellMidi } from './music.js';
 import { AudioEngine } from './audio.js';
 import { Visuals } from './visuals.js';
 import { DemoSource } from './demo.js';
+import { HandTracker, FingerTrigger } from './hands.js';
 import { cameraSupported, openCamera, stopCamera, listCameras, cameraErrorMessage } from './camera.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -20,6 +21,9 @@ const motion = new MotionDetector();
 const trigger = new Trigger();
 const visuals = new Visuals($('#stage'));
 const demo = new DemoSource();
+const handTracker = new HandTracker();
+const fingerTrigger = new FingerTrigger();
+const toast = $('#toast');
 const panel = buildPanel($('#panel-body'));
 
 let started = false;
@@ -28,6 +32,33 @@ let lastMotion = null;
 let newFrame = false;
 let lastVideoTime = -1;
 let demoAcc = 0;
+let handResult = null; // { hands, active } from the last hand-tracking frame
+
+let toastTimer = 0;
+function showToast(text, ms = 4000) {
+  toast.textContent = text;
+  toast.hidden = false;
+  clearTimeout(toastTimer);
+  if (ms) toastTimer = setTimeout(() => (toast.hidden = true), ms);
+}
+
+async function ensureHands() {
+  if (settings.playMode !== 'hands' || !started) return;
+  if (handTracker.status === 'ready') {
+    await handTracker.setNumHands(settings.numHands);
+    return;
+  }
+  showToast('Loading hand tracking… (about 23 MB the first time)', 0);
+  await handTracker.load(settings.numHands);
+  if (handTracker.status === 'ready') {
+    showToast(inputKind === 'demo'
+      ? 'Hand tracking ready. It needs a real camera: the demo has no hands to find.'
+      : 'Hand tracking ready. Point a fingertip into a square to play it.');
+  } else {
+    showToast(handTracker.error + ' Switched back to motion.', 8000);
+    setSetting('playMode', 'motion');
+  }
+}
 
 const AUDIO_KEYS = new Set(['volume', 'reverbMix', 'reverbSize', 'echoMix', 'echoTime', 'echoFeedback']);
 
@@ -79,6 +110,7 @@ async function begin(source) {
     await startInput();
     overlay.hidden = true;
     started = true;
+    ensureHands();
   } catch (e) {
     console.error(e);
     errorBox.textContent = e.name ? cameraErrorMessage(e) : e.message;
@@ -92,6 +124,10 @@ $('#btn-start-demo').addEventListener('click', () => begin('demo'));
 
 onSettingsChange(async (key) => {
   if (AUDIO_KEYS.has(key)) audio.apply(settings);
+  if (key === 'playMode' || key === 'numHands') {
+    handResult = null;
+    ensureHands();
+  }
   if (['procWidth', 'mirror', 'cols', 'rows', 'smoothing'].includes(key)) motion.reset();
   if (started && (key === 'source' || key === 'cameraId')) {
     try {
@@ -175,20 +211,32 @@ function frame(t) {
 
   if (src && newFrame) {
     newFrame = false;
-    const res = motion.process(src, sw, sh, settings);
-    if (res) {
-      lastMotion = res;
-      stats.detections++;
-      for (const hit of trigger.update(res.activity, t, settings)) {
-        const col = hit.cell % res.cols;
-        const row = Math.floor(hit.cell / res.cols);
-        const midi = cellMidi(col, row, res.cols, res.rows, settings);
-        const pan = (((col + 0.5) / res.cols) * 2 - 1) * settings.stereo;
-        const velocity = 1 - settings.velocitySens + settings.velocitySens * hit.velocity;
-        audio.play(midi, velocity, pan, settings);
-        visuals.noteHit(hit.cell, midi, velocity, settings);
-        stats.notes++;
+    const useHands = settings.playMode === 'hands';
+    // Motion detection still runs in hand mode when its overlay is visible.
+    const res = !useHands || settings.maskOpacity > 0 ? motion.process(src, sw, sh, settings) : null;
+    if (res) lastMotion = res;
+    else if (useHands) lastMotion = null; // overlay off: don't leave a frozen mask
+    let hits = [];
+    if (useHands) {
+      if (handTracker.status === 'ready') {
+        const hands = handTracker.detect(src, settings.mirror);
+        hits = fingerTrigger.update(hands, t, settings);
+        handResult = { hands, active: hits.active };
+        stats.detections++;
       }
+    } else if (res) {
+      hits = trigger.update(res.activity, t, settings);
+      stats.detections++;
+    }
+    for (const hit of hits) {
+      const col = hit.cell % settings.cols;
+      const row = Math.floor(hit.cell / settings.cols);
+      const midi = cellMidi(col, row, settings.cols, settings.rows, settings);
+      const pan = (((col + 0.5) / settings.cols) * 2 - 1) * settings.stereo;
+      const velocity = 1 - settings.velocitySens + settings.velocitySens * hit.velocity;
+      audio.play(midi, velocity, pan, settings);
+      visuals.noteHit(hit.cell, midi, velocity, settings);
+      stats.notes++;
     }
   }
 
@@ -197,6 +245,8 @@ function frame(t) {
     srcW: sw,
     srcH: sh,
     motion: lastMotion,
+    hands: settings.playMode === 'hands' ? handResult : null,
+    connections: handTracker.connections,
     s: settings,
     dt,
     spectrum: settings.spectrum ? audio.getSpectrum() : null,
@@ -213,7 +263,9 @@ function frame(t) {
         `${Math.round(stats.frames / sec)} fps · ` +
         `${Math.round(stats.detections / sec)} detections/s · ` +
         `motion ${lastMotion ? (lastMotion.amount * 100).toFixed(1) : 0}% · ` +
-        `threshold ${motion.effThreshold} (noise ${motion.noise.toFixed(1)}) · ` +
+        (settings.playMode === 'hands'
+          ? `hands ${handResult ? handResult.hands.length : 0} (${handTracker.status}) · `
+          : `threshold ${motion.effThreshold} (noise ${motion.noise.toFixed(1)}) · `) +
         (motion.flash ? 'lighting change ignored · ' : '') +
         `${Math.round(stats.notes / sec)} notes/s · ` +
         `${audio.voices} voices · audio ${audio.ctx ? audio.ctx.state : 'off'}`;
@@ -231,4 +283,4 @@ document.addEventListener('pointerdown', () => {
 });
 
 // Expose for debugging in the browser console.
-window.camstrument = { settings, audio, motion, trigger, demo, setSetting };
+window.camstrument = { settings, audio, motion, trigger, demo, setSetting, handTracker, fingerTrigger };
