@@ -63,10 +63,10 @@ Then reload the page (or reboot in kiosk mode). There's nothing to rebuild.
 
 ## Performance tips
 
-Measured on a Pi 5 (16 GB) driving a 1080p monitor, demo mode in kiosk: about 23 frames per second for the visuals, with notes and sound running smoothly.
+Measured on a Pi 5 (16 GB) with a USB webcam, in the app window: about 37 frames per second in motion mode (about 23 in full-screen kiosk demo at 1080p). Fingertip mode runs at about 16 frames per second: hand tracking takes about 33 ms per frame on the Pi's GPU (Broadcom V3D through WebGL 2), the same with one hand or two.
 
 - Set **Detection resolution** to 120 px or 80 px if motion mode feels sluggish. The stats overlay (top left) shows frames per second.
-- Fingertip mode is heavier than motion mode. If it lags, track **one hand** instead of two.
+- Fingertip mode is heavier than motion mode (about 16 fps). Tracking one hand instead of two didn't make it faster in testing.
 - The Argon case's fan keeps the Pi 5 from slowing down when it gets hot.
 
 ## Troubleshooting
@@ -86,3 +86,17 @@ Chromium on Raspberry Pi OS Bookworm doesn't see the Camera Module directly: it 
 
 - Run the launcher through `libcamerify` (from the `libcamera-tools` package), which makes libcamera cameras look like ordinary webcams to programs that don't support libcamera. Untested here.
 - Turn PipeWire camera support back on (remove `--disable-features=WebRtcPipeWireCamera` from `pi/camstrument.sh`). Desktop apps then reach cameras through the desktop's camera portal, which can include libcamera cameras, at the cost of an extra "Turn on camera?" prompt. The launcher turns it off because, with a USB webcam, it only adds that prompt.
+
+## Remote testing (for development)
+
+`--debug` lets another computer control the page over SSH, to change settings, read the stats and take screenshots without touching the Pi:
+
+```
+bash ~/camstrument/pi/camstrument.sh --camera --debug     # on the Pi
+ssh -N -L 9222:localhost:9222 raspberrypi                 # on your computer, leave running
+python pi/remote.py hud                                   # on your computer
+python pi/remote.py set playMode hands
+python pi/remote.py shot page.png
+```
+
+The control port only listens on the Pi itself (127.0.0.1), so it's reachable only through SSH. Anyone who can reach it can control that Chromium window, so only use `--debug` while testing; the menu entry and kiosk never turn it on.

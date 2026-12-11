@@ -7,6 +7,7 @@
 #   bash pi/camstrument.sh --demo      # skip the start screen and play the demo
 #   bash pi/camstrument.sh --camera    # skip the start screen and use the camera
 #   bash pi/camstrument.sh --preset brewer2015   # open with a preset (2015 demo look)
+#   bash pi/camstrument.sh --debug     # allow remote control for testing (see pi/remote.py)
 #
 # Works over SSH too: it finds the Pi's desktop session on its own.
 
@@ -18,6 +19,7 @@ URL="http://localhost:${PORT}/"
 PROFILE="${HOME}/.config/camstrument-browser"
 
 KIOSK=0
+DEBUG=0
 QUERY=""
 PRESET=""
 while [ $# -gt 0 ]; do
@@ -26,8 +28,9 @@ while [ $# -gt 0 ]; do
     --preset) PRESET="${1:-}"; shift || true ;;
     --kiosk) KIOSK=1 ; [ -z "$QUERY" ] && QUERY="?autostart=camera" ;;
     --demo) QUERY="?autostart=demo" ;;
+    --debug) DEBUG=1 ;;
     --camera) QUERY="?autostart=camera" ;;
-    -h|--help) sed -n '2,11p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,12p' "$0"; exit 0 ;;
     *) echo "Unknown option: $arg (try --help)"; exit 1 ;;
   esac
 done
@@ -65,6 +68,9 @@ if [ -n "$PRESET" ]; then
 fi
 TARGET="${URL}${QUERY}"
 if [ "$KIOSK" -eq 1 ]; then ARGS=(--kiosk "$TARGET"); else ARGS=("--app=$TARGET"); fi
+# --debug: Chromium's DevTools port, which listens only on this Pi (127.0.0.1).
+# Reach it from another computer through SSH: ssh -L 9222:localhost:9222 <pi>
+[ "$DEBUG" -eq 1 ] && ARGS=(--remote-debugging-port=9222 --remote-debugging-address=127.0.0.1 "${ARGS[@]}")
 
 # Its own profile keeps your normal Chromium untouched, remembers the camera
 # permission, and makes this command wait until the window closes. PipeWire
