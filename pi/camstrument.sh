@@ -6,6 +6,7 @@
 #   bash pi/camstrument.sh --kiosk     # full screen (leave with Alt+F4)
 #   bash pi/camstrument.sh --demo      # skip the start screen and play the demo
 #   bash pi/camstrument.sh --camera    # skip the start screen and use the camera
+#   bash pi/camstrument.sh --preset brewer2015   # open with a preset (2015 demo look)
 #
 # Works over SSH too: it finds the Pi's desktop session on its own.
 
@@ -16,14 +17,17 @@ PORT="${CAMSTRUMENT_PORT:-8080}"
 URL="http://localhost:${PORT}/"
 PROFILE="${HOME}/.config/camstrument-browser"
 
-MODE=(--app="__URL__")
+KIOSK=0
 QUERY=""
-for arg in "$@"; do
+PRESET=""
+while [ $# -gt 0 ]; do
+  arg="$1"; shift
   case "$arg" in
-    --kiosk) MODE=(--kiosk "__URL__") ; [ -z "$QUERY" ] && QUERY="?autostart=camera" ;;
+    --preset) PRESET="${1:-}"; shift || true ;;
+    --kiosk) KIOSK=1 ; [ -z "$QUERY" ] && QUERY="?autostart=camera" ;;
     --demo) QUERY="?autostart=demo" ;;
     --camera) QUERY="?autostart=camera" ;;
-    -h|--help) sed -n '2,10p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,11p' "$0"; exit 0 ;;
     *) echo "Unknown option: $arg (try --help)"; exit 1 ;;
   esac
 done
@@ -56,13 +60,16 @@ else
   up || { echo "The local server didn't start (is port ${PORT} taken?)"; exit 1; }
 fi
 
+if [ -n "$PRESET" ]; then
+  if [ -n "$QUERY" ]; then QUERY="${QUERY}&preset=${PRESET}"; else QUERY="?preset=${PRESET}"; fi
+fi
 TARGET="${URL}${QUERY}"
-ARGS=()
-for a in "${MODE[@]}"; do ARGS+=("${a//__URL__/$TARGET}"); done
+if [ "$KIOSK" -eq 1 ]; then ARGS=(--kiosk "$TARGET"); else ARGS=("--app=$TARGET"); fi
 
-# Its own profile keeps your normal Chromium untouched and makes this command
-# wait until the window closes. The camera prompt is auto-allowed because this
-# profile only ever opens Camstrument on localhost.
+# Its own profile keeps your normal Chromium untouched, remembers the camera
+# permission, and makes this command wait until the window closes. PipeWire
+# cameras are off so USB webcams open directly, without the desktop's extra
+# "Turn on camera?" prompt.
 "$CHROMIUM" "$OZONE" --user-data-dir="$PROFILE" \
   --no-first-run --noerrdialogs --disable-infobars --password-store=basic \
   --autoplay-policy=no-user-gesture-required --disable-features=WebRtcPipeWireCamera \

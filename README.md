@@ -21,7 +21,7 @@ Opening `index.html` directly from disk won't work: browsers only allow the came
 
 In Chrome or Edge, click the install icon at the right end of the address bar (or menu → *Install Camstrument*). It then opens in its own window from your Start menu, Dock or app launcher. After you've opened it once, it keeps working without internet, including fingertip mode once that's been switched on one time.
 
-Auto-start (skips the start screen): add `?autostart=camera` or `?autostart=demo` to the address.
+Auto-start (skips the start screen): add `?autostart=camera` or `?autostart=demo` to the address. Add `preset=brewer2015` (or another preset's id, or the name of one you saved) to open with that preset, for example `?autostart=camera&preset=brewer2015`.
 
 ### Raspberry Pi
 

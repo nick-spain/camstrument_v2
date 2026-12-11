@@ -10,6 +10,7 @@ import { AudioEngine } from './audio.js';
 import { Visuals } from './visuals.js';
 import { DemoSource } from './demo.js';
 import { HandTracker, FingerTrigger } from './hands.js';
+import { BUILTIN, userPresets, applyPreset } from './presets.js';
 import { cameraSupported, openCamera, stopCamera, listCameras, cameraErrorMessage } from './camera.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -377,6 +378,14 @@ document.addEventListener('pointerdown', () => {
 // kiosk. Audio may still need one tap unless the browser allows autoplay
 // (the Pi kiosk starts Chromium with --autoplay-policy=no-user-gesture-required).
 const params = new URLSearchParams(location.search);
+// ?preset=brewer2015 (a built-in preset's id, or the name of one you saved)
+// applies that preset on load: lets the Pi launcher open straight into a look.
+const presetParam = params.get('preset');
+if (presetParam) {
+  const p = BUILTIN.find((x) => x.id === presetParam) || userPresets().find((x) => x.name === presetParam);
+  if (p) applyPreset(p);
+  else console.warn('Unknown preset:', presetParam);
+}
 const autostart = params.get('autostart');
 if (autostart === 'camera' || autostart === 'demo') {
   begin(autostart).then(() => {

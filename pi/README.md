@@ -35,6 +35,7 @@ You can also start it from a terminal, or over SSH (it finds the Pi's desktop on
 bash ~/camstrument/pi/camstrument.sh            # app window
 bash ~/camstrument/pi/camstrument.sh --camera   # skip the start screen
 bash ~/camstrument/pi/camstrument.sh --kiosk    # full screen; leave with Alt+F4
+bash ~/camstrument/pi/camstrument.sh --camera --preset brewer2015   # open in the 2015 demo look
 ```
 
 The first time it opens the camera, Chromium asks for permission: click **Allow while visiting the site**. It remembers that (the launcher uses its own Chromium profile, so your normal browser is untouched).
