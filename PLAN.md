@@ -111,7 +111,17 @@ I'll check with you before each phase. Phase 1 is ready to start once you approv
 
 - **Play with → Fingertips:** MediaPipe Hand Landmarker (v1.3.0, Apache-2.0) finds 21 points per hand, and only fingertips play the grid. Shadows and background movement are ignored. Two ways to play: *touch* (index fingers or all five) and *pinch* (thumb + index, drag while pinching).
 - **Loading:** loaded from a CDN the first time it's switched on (about 23 MB, then cached). For the offline Pi kiosk (Phase 3), bundle the files locally instead.
-- **Tested:** loading, detection on a sample photo (both hands found, 6–33 ms per frame on this PC), skeleton alignment with and without mirroring, and notes firing as fingertips cross squares. Not yet tested with a live webcam or on the Pi.
+- **Tested:** loading, detection on a sample photo (both hands found, 6–33 ms per frame on this PC), skeleton alignment with and without mirroring, and notes firing as fingertips cross squares. Also tested live with a real webcam: both fingertip (touch) and pinch modes work well (Nick, 2026-12-13). On the Pi 5, hand tracking runs at about 16 fps (~33 ms/frame).
+
+## Soundscapes and background music (direction, 2026-12-13)
+
+Nick wants Camstrument to make soundscapes / background music that actually sounds good — not just one-shot triggered notes — so it can sit underneath while he plays guitar or another instrument. This means:
+
+- **Richer, layered output** — pads, drones, slow arpeggios, reverb-washed textures — rather than only single plucks, tuned to sound musical in a mix.
+- **A wide range of instrument voices to choose from.** The Web Audio synth in `js/audio.js` already has marimba, kalimba, keys, bell, pluck, pad and chiptune; the direction is to expand and blend these into ambient layers, with pleasing defaults that sound good with no tuning.
+- **Musical in context** — it should support, not compete with, a human playing another instrument on top.
+
+Related future goal: **auto-tracking** so Nick can walk around the room and play (see the next section).
 
 ## Later idea: a camera that follows you around the room
 

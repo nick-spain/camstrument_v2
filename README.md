@@ -4,6 +4,8 @@ Play music by moving in front of your camera. The camera image is split into a g
 
 My own take on Sean Brewer's [camstrument](https://github.com/seabre/camstrument_client) (2015), rewritten from scratch for the browser. See [PLAN.md](PLAN.md) for how the original worked and where this is going.
 
+<p align="center"><img src="media/demo.gif" alt="Camstrument in demo mode: a moving shape triggers grid cells and note glows" width="720" /></p>
+
 ## Run it locally (Windows, macOS, Linux)
 
 You need a web browser (Chrome, Edge, Firefox or Safari) and Python 3, which is already on macOS, Linux and Raspberry Pi OS (on Windows, install it from python.org or the Microsoft Store).
