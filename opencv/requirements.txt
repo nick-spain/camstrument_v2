@@ -1,0 +1,4 @@
+opencv-python>=4.9
+numpy>=1.24
+# optional, only needed for the built-in tone mode (--sound tone)
+simpleaudio>=1.0

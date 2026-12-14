@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+build/
+dist/
+
+# Environment / secrets
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa
+id_ed25519
+credentials*
+*.netrc
+secrets/
+
+# OS junk
+.DS_Store
+Thumbs.db
+
+# Node / Astro / build output
+node_modules/
+.astro/
+.netlify/
+.vercel/
