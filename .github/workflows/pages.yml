@@ -32,7 +32,7 @@ jobs:
         run: |
           mkdir -p site
           cp index.html sw.js manifest.webmanifest LICENSE site/
-          cp -r css js icons site/
+          cp -r css js icons media site/
 
       - name: Upload site artifact
         uses: actions/upload-pages-artifact@v3
